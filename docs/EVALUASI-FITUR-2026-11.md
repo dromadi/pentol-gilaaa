@@ -348,6 +348,15 @@ Sebelumnya daftar varian tertulis di 5 tempat (daftar admin `app.js`, ukuran `op
 - Catatan: `pentol_submit_checkout` belum menolak varian yang tidak dijual (tidak tampil di katalog; risiko kecil).
 - Uji: SQL `varian dari admin…`, admin `Varian & harga: tambah varian…`, katalog `varian dari database…`.
 
+## Perburuan bug (1 Des)
+
+Penjelajahan otomatis semua halaman & sub menu (HP, tablet 820 px, laptop 1366 px × super admin & karyawan): tanpa error, tanpa geser ke samping, rincian terbuka. Temuan dari membaca kode:
+
+- **Katalog: nama varian dari database masuk ke HTML tanpa di-escape.** Sejak varian bisa diisi admin, nama seperti `Pentol "Super"` atau berisi `<` merusak kartu/atribut. Sekarang nama, ukuran, kategori di-escape (`esc` di `catalog.js`).
+- **Katalog: stok ditolak server menyesuaikan varian yang salah.** Varian dicari dengan potongan nama, jadi "Stok Tahu Pedas tersisa 1" bisa menurunkan "Tahu". Sekarang nama diambil persis dari pesan.
+- **Admin: gagal memuat daftar pesanan belum diantar (untuk label Tunggu stok) membuat galat tak tertangani** dan bisa menggagalkan daftar. Sekarang daftar tetap tampil tanpa label.
+- Uji: katalog `nama varian dari database aman di HTML…`.
+
 ## Siapa yang masuk & siapa yang mengubah (1 Des)
 
 - **Di bawah nama toko** (pojok kiri atas) tampil akun yang sedang masuk dan perannya, mis. `andi · Karyawan` / `pemilik · Super admin` (email lengkap saat ditekan lama/diarahkan). Setelah Keluar kembali "Surabaya". Email dibaca dari token masuk, tanpa permintaan tambahan.

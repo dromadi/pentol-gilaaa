@@ -1,5 +1,5 @@
 import { supabaseUrl, supabasePublishableKey } from './config.js';
-import { initOperations } from './operations.js?v=pengguna-54';
+import { initOperations } from './operations.js?v=bug-55';
 
 const products = new Map([
   ['UR','Pentol Urat'], ['PK','Pentol Kecil'], ['TP','Tahu Pentol'],
@@ -1015,7 +1015,7 @@ async function loadOrders() {
         open.push(...page);
         if (page.length < 200) return open;
       }
-    })();
+    })().catch(() => null);
     for (let offset = 0; ; offset += 200) {
       const page = await request('/rest/v1/pentol_orders?select=id,order_date,customer,paid,delivered,cancelled,revision,delivery_on,invoice_no,shipping_charge,shipping_cost,contact,delivery_location,delivery_note,pentol_payments(id,paid_on,amount),pentol_order_items(quantity,unit_price,stock_id,shipped)&order=order_date,created_at,id&limit=200&offset='
         + offset + rangeFilter);
@@ -1025,8 +1025,9 @@ async function loadOrders() {
     }
     const open = await openLoad;
     if (generation !== orderLoad || !session) return;
-    shipPlanMap = ops.shipPlans(open);
-    waitingSet = ops.waitingStock(open);
+    // Gagal memuat: daftar tetap tampil tanpa label Tunggu stok (tombol Antar seperti biasa).
+    shipPlanMap = open ? ops.shipPlans(open) : new Map();
+    waitingSet = open ? ops.waitingStock(open) : new Set();
     loadedOrders = orders;
     loadedPeriod = { weekly, period };
     renderOrderList();

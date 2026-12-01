@@ -189,6 +189,32 @@ export function catalogTests(browser, devices, baseUrl) {
     await s.close();
   });
 
+  test('nama varian dari database aman di HTML; stok ditolak menyesuaikan varian yang namanya persis', async () => {
+    const row = (sku, name) => ({ sku, name, size: '9 pcs <i>/</i> pack', category: 'Tahu', price: 30000, available: 1, max_qty: null, preorder: false, eta: null });
+    const s = await open((route, fn) => {
+      if (fn === 'pentol_submit_checkout') return json(route, { code: 'P0001', hint: 'stock', message: 'Stok Tahu Pedas tersisa 1 pack.', details: null }, 400);
+      if (fn === 'pentol_catalog_v4') return json(route, [row('TH', 'Tahu'), row('TPD', 'Tahu Pedas'), row('SP', 'Pentol "Super" <b>X</b>')]);
+      return json(route, catalog());
+    });
+    equal(await card(s.page, 'SP').locator('h3').textContent(), 'Pentol "Super" <b>X</b>', 'nama tampil apa adanya');
+    equal(await s.page.locator('#products b, #products i').count(), 0, 'tidak menjadi HTML');
+    equal(await card(s.page, 'SP').locator('[data-add]').getAttribute('aria-label'), 'Tambah Pentol "Super" <b>X</b>', 'atribut utuh');
+    for (const id of ['TH', 'TPD']) {
+      await card(s.page, id).locator('[data-add]').click();
+      for (let i = 0; i < 2; i++) await card(s.page, id).locator('[data-menu-change="1"]').click();
+    }
+    await s.page.click('#dock [data-cart]');
+    await s.page.click('#continue-checkout');
+    await s.page.fill('[name=buyer]', 'Budi');
+    await s.page.fill('[name=phone]', '081234567890');
+    await s.page.click('#whatsapp');
+    await s.page.waitForTimeout(500);
+    const rows = await s.page.$$eval('#cart-items .cart-row', xs => xs.map(x => x.querySelector('strong').textContent + '=' + x.querySelector('.qty span').textContent));
+    equal(rows.sort(), ['Tahu Pedas=1', 'Tahu=3'], 'yang dikurangi Tahu Pedas, bukan Tahu');
+    equal(s.problems, [], 'tanpa error');
+    await s.close();
+  });
+
   test('CSP katalog memblokir skrip sisipan', async () => {
     const s = await open(route => json(route, catalog()));
     const ran = await s.page.evaluate(() => new Promise(resolve => {

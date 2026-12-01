@@ -16,6 +16,8 @@ try {
   // The cart remains usable when browser storage is unavailable.
 }
 const money = amount => 'Rp' + amount.toLocaleString('id-ID');
+// Nama/ukuran varian datang dari database (diisi admin): selalu di-escape sebelum masuk HTML.
+const esc = value => String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const cart = document.querySelector('#cart');
 const menu = document.querySelector('#products');
 const filters = document.querySelectorAll('[data-filter]');
@@ -132,16 +134,16 @@ function renderMenu() {
   document.querySelector('#menu-count').textContent = visible.length + ' varian';
   menu.innerHTML = visible.length ? visible.map(item => `
     <article class="card" data-product="${item.id}">
-      <div class="card-top"><span class="category">${item.category}</span>${item.soldOut ? '<span class="sold">SOLD OUT</span>' : item.preorder ? '<span class="sold preorder">PRE-ORDER</span>' : ''}</div>
-      <h3>${item.name}</h3><p class="detail">${item.size}${item.preorder ? `<span class="preorder-note">${preorderText(item)}</span>` : ''}<span class="stock-left" data-max-note hidden>Jumlah maksimal tercapai</span></p>
+      <div class="card-top"><span class="category">${esc(item.category)}</span>${item.soldOut ? '<span class="sold">SOLD OUT</span>' : item.preorder ? '<span class="sold preorder">PRE-ORDER</span>' : ''}</div>
+      <h3>${esc(item.name)}</h3><p class="detail">${esc(item.size)}${item.preorder ? `<span class="preorder-note">${preorderText(item)}</span>` : ''}<span class="stock-left" data-max-note hidden>Jumlah maksimal tercapai</span></p>
       <div class="bottom"><div><strong class="price">${money(item.price)}</strong><span class="price-unit">per pack</span></div>
       ${item.soldOut ? '<span class="unavailable">Stok habis</span>' : `
         <div class="add-control">
-          <button type="button" class="red" data-add="${item.id}" aria-label="${item.preorder ? 'Pre-order' : 'Tambah'} ${item.name}">${item.preorder ? '+ Pre-order' : '+ Tambah'}</button>
+          <button type="button" class="red" data-add="${item.id}" aria-label="${item.preorder ? 'Pre-order' : 'Tambah'} ${esc(item.name)}">${item.preorder ? '+ Pre-order' : '+ Tambah'}</button>
           <div class="qty" data-stepper="${item.id}" hidden>
-            <button type="button" data-menu-change="-1" data-id="${item.id}" aria-label="Kurangi ${item.name}">−</button>
-            <span aria-label="Jumlah pack ${item.name}">0</span>
-            <button type="button" data-menu-change="1" data-id="${item.id}" aria-label="Tambah ${item.name}">+</button>
+            <button type="button" data-menu-change="-1" data-id="${item.id}" aria-label="Kurangi ${esc(item.name)}">−</button>
+            <span aria-label="Jumlah pack ${esc(item.name)}">0</span>
+            <button type="button" data-menu-change="1" data-id="${item.id}" aria-label="Tambah ${esc(item.name)}">+</button>
           </div>
         </div>`}
       </div>
@@ -186,7 +188,7 @@ function renderCart() {
   document.querySelector('#final-count').textContent = count + ' pack';
   document.querySelector('#continue-checkout').disabled = count === 0;
   document.querySelector('#cart-items').innerHTML = selected.length ? selected.map(item =>
-    `<div class="cart-row"><div><strong>${item.name}</strong><small>${money(item.price)} / pack${item.preorder ? ' · ' + preorderTag(item) : ''}</small></div><div class="qty"><button type="button" class="ghost" data-change="-1" data-id="${item.id}" aria-label="Kurangi ${item.name}">−</button><span>${quantities.get(item.id)}</span><button type="button" class="ghost" data-change="1" data-id="${item.id}" aria-label="Tambah ${item.name}"${quantities.get(item.id) >= maxQty(item) ? ' disabled' : ''}>+</button></div></div>`
+    `<div class="cart-row"><div><strong>${esc(item.name)}</strong><small>${money(item.price)} / pack${item.preorder ? ' · ' + preorderTag(item) : ''}</small></div><div class="qty"><button type="button" class="ghost" data-change="-1" data-id="${item.id}" aria-label="Kurangi ${esc(item.name)}">−</button><span>${quantities.get(item.id)}</span><button type="button" class="ghost" data-change="1" data-id="${item.id}" aria-label="Tambah ${esc(item.name)}"${quantities.get(item.id) >= maxQty(item) ? ' disabled' : ''}>+</button></div></div>`
   ).join('') : '<div class="empty-cart"><strong>Belum ada camilan pilihanmu.</strong>Pilih varian untuk mulai memesan.<br><button type="button" class="gold" data-close-cart>Pilih varian</button></div>';
   orderLines = selected.map(item => `• ${item.name} × ${quantities.get(item.id)} pack${item.preorder ? ' (' + preorderTag(item) + ')' : ''}`);
   whatsapp.disabled = submitting || count === 0;
@@ -452,7 +454,9 @@ orderForm.addEventListener('submit', async event => {
     // Someone else took the last packs: refresh limits and let the buyer adjust.
     await syncCatalog();
     const left = Number(stockError.match(/tersisa (\d+) pack/)?.[1]);
-    const item = products.find(product => stockError.includes(product.name));
+    // Nama persis dari pesan server ("Stok <nama> tersisa N pack."), bukan potongan nama: "Tahu" ≠ "Tahu Pedas".
+    const named = stockError.match(/^Stok (.+) tersisa \d+ pack/)?.[1];
+    const item = products.find(product => product.name === named);
     if (item && Number.isSafeInteger(left)) {
       if (left > 0) { item.maxQty = left; quantities.set(item.id, Math.min(quantities.get(item.id) || 0, left)); }
       else { item.soldOut = true; quantities.delete(item.id); }
