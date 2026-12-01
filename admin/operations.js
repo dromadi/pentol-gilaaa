@@ -157,6 +157,40 @@ export function initOperations({ $, request, status, products, prices, today, fo
     } else await mutate(action, order.id, order.revision, body);
   }
 
+  // Setelah nama pelanggan di satu pesanan diubah: tawarkan ganti nama yang sama (huruf besar/kecil diabaikan)
+  // di pesanan aktif lain, supaya tagihan & riwayat per orang menyatu. Tiap pesanan tercatat di Riwayat Perubahan.
+  async function offerRename(oldName, newName, exceptId) {
+    const pattern = oldName.replace(/[\\%_]/g, ch => '\\' + ch);
+    let others;
+    try {
+      others = (await list('pentol_orders?select=' + ordersSelect, '&cancelled=eq.false&customer=ilike.' + encodeURIComponent(pattern)
+        + '&id=neq.' + exceptId + '&order=order_date,id')).filter(order => order.pentol_order_items.length);
+    } catch { return; }
+    if (!others.length || dialog.open) return;
+    const sample = others.slice(0, 4).map(order => invoiceNumber(order) + ' · ' + dayLabel(order.order_date)).join(', ')
+      + (others.length > 4 ? ', …' : '');
+    showDialog('Ganti nama di pesanan lain?', [
+      el('p', 'Ada ' + others.length + ' pesanan lain atas nama "' + oldName + '" (' + sample + ').'),
+      el('p', 'Ganti semuanya menjadi "' + newName + '" supaya tagihan dan riwayatnya menyatu? Jumlah, harga, pembayaran dan pengantaran tidak berubah.')
+    ], async () => {
+      let done = 0;
+      try {
+        for (const order of others) {
+          await request(root + 'rpc/pentol_edit_order', {method:'POST', body:{target:order.id, expected_revision:order.revision,
+            change_reason:'Ganti nama pelanggan: ' + oldName + ' → ' + newName,
+            payload:{date:order.order_date, customer:newName, delivery_on:order.delivery_on,
+              shipping_charge:order.shipping_charge, shipping_cost:order.shipping_cost, contact:order.contact,
+              delivery_location:order.delivery_location, delivery_note:order.delivery_note,
+              items:order.pentol_order_items.map(i => ({stock_id:i.stock_id, quantity:i.quantity, unit_price:i.unit_price}))}}});
+          done++;
+        }
+      } catch (error) {
+        throw new Error((done ? done + ' dari ' + others.length + ' pesanan sudah diganti. ' : '') + errorMessage(error));
+      }
+      return () => refresh('Nama diganti di ' + done + ' pesanan lain.');
+    }, {submitLabel:'Ganti di ' + others.length + ' pesanan'});
+  }
+
   function orderDialog(action, order, title, nodes, payload, onDone) {
     showDialog(title, nodes, async data => {
       await submitOrderAction(action, order, payload(data));
@@ -1299,6 +1333,7 @@ export function initOperations({ $, request, status, products, prices, today, fo
       document.body.append(poDetail);
     }
     const close = button('Tutup', () => poDetail.close());
+    close.className = 'secondary dialog-close';
     const body = card.cloneNode(false);
     body.append(...card.childNodes);
     poDetail.replaceChildren(body, block([close], 'ops-actions'));
@@ -2086,8 +2121,25 @@ export function initOperations({ $, request, status, products, prices, today, fo
       feedback.textContent = 'Memuat rekap…';
       try {
         const byShipDate = await hasOpsTools();
+        // Hanya pesanan yang relevan untuk tanggal itu (bukan seluruh riwayat): dibuat / selesai antar / dibayar
+        // pada tanggal itu, plus yang masih belum lunas atau belum diantar.
+        const wibDay = day => day + 'T00:00:00%2B07:00';
+        const orderList = filters => list('pentol_orders?select=' + ordersSelect, filters + '&order=order_date,created_at,id');
+        const relevant = async () => {
+          const paidIds = (await list('pentol_payments?select=order_id', '&paid_on=eq.' + date + '&order=id')).map(p => p.order_id);
+          const parts = await Promise.all([
+            orderList('&order_date=eq.' + date),
+            orderList('&cancelled=eq.false&paid=eq.false'),
+            orderList('&cancelled=eq.false&delivered=eq.false'),
+            orderList('&delivered_at=gte.' + wibDay(date) + '&delivered_at=lt.' + wibDay(nextDay(date))),
+            paidIds.length ? orderList('&id=in.(' + [...new Set(paidIds)].join(',') + ')') : []
+          ]);
+          const byId = new Map(parts.flat().map(order => [order.id, order]));
+          return [...byId.values()].sort((a, b) => a.order_date.localeCompare(b.order_date)
+            || String(a.created_at).localeCompare(String(b.created_at)) || a.id.localeCompare(b.id));
+        };
         const [orders, ships] = await Promise.all([
-          list('pentol_orders?select=' + ordersSelect, '&order=order_date,created_at,id'),
+          relevant(),
           byShipDate ? list('pentol_shipments?select=stock_id,quantity', '&shipped_on=eq.' + date + '&order=id') : [],
           loadRows()
         ]);
@@ -2533,5 +2585,5 @@ export function initOperations({ $, request, status, products, prices, today, fo
     return { requests: requests.length, late: late.length };
   }
 
-  return { isActive, waitingStock, shipPlans, badgeCounts, invoiceNumber, dayLabel, nextBatchCode, total, paymentLabel, deliveryLabel, orderButtons, mutate, errorMessage, loadPrices, inbox, open, clear };
+  return { isActive, waitingStock, shipPlans, offerRename, badgeCounts, invoiceNumber, dayLabel, nextBatchCode, total, paymentLabel, deliveryLabel, orderButtons, mutate, errorMessage, loadPrices, inbox, open, clear };
 }

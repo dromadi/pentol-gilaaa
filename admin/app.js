@@ -1,5 +1,5 @@
 import { supabaseUrl, supabasePublishableKey } from './config.js';
-import { initOperations } from './operations.js?v=bug-51';
+import { initOperations } from './operations.js?v=rapi-52';
 
 const products = new Map([
   ['UR','Pentol Urat'], ['PK','Pentol Kecil'], ['TP','Tahu Pentol'],
@@ -398,11 +398,12 @@ async function loadRows() {
   renderRows();
 }
 
+// Hanya pesanan yang belum selesai diantar: pesanan yang sudah diantar tidak memegang booking lagi.
 async function loadOwnedBookings() {
   const owned = new Map();
   for (let offset = 0; ; offset += 1000) {
-    const page = await request('/rest/v1/pentol_order_items?select=stock_id,quantity,shipped,pentol_orders!inner(cancelled)'
-      + '&pentol_orders.cancelled=eq.false&order=order_id,stock_id&limit=1000&offset=' + offset);
+    const page = await request('/rest/v1/pentol_order_items?select=stock_id,quantity,shipped,pentol_orders!inner(cancelled,delivered)'
+      + '&pentol_orders.cancelled=eq.false&pentol_orders.delivered=eq.false&order=order_id,stock_id&limit=1000&offset=' + offset);
     for (const item of page) owned.set(item.stock_id, (owned.get(item.stock_id) || 0) + item.quantity - item.shipped);
     if (page.length < 1000) return owned;
   }
@@ -956,6 +957,12 @@ async function loadOrders() {
   }
   let rangeFilter = chipFilters[orderChip] || '';
   let period = chipLabels[orderChip] + ' · ';
+  // Selesai: hanya 3 bulan terakhir agar cepat dimuat di HP; yang lebih lama lewat Semua pesanan (per tanggal).
+  if (orderChip === 'done') {
+    const since = new Date(today() + 'T00:00:00Z');
+    since.setUTCMonth(since.getUTCMonth() - 3);
+    rangeFilter += '&order_date=gte.' + since.toISOString().slice(0, 10);
+  }
   if (!chipMode) {
     const { first, last } = orderRange(orderDate.value, orderPeriod.value === 'week');
     rangeFilter = '&order_date=gte.' + first + '&order_date=lte.' + last;
@@ -1108,7 +1115,7 @@ function showOrderDetail(order) {
   if (extra) card.append(node('p', extra));
   if (waitingSet.has(order.id)) card.append(node('p', '⏳ Menunggu restok: stok fisik belum cukup. Bisa diantar setelah barang dicatat di Terima barang.', 'detail-wait'));
   ops.orderButtons(order, card, '', shipPlanMap.get(order.id));
-  const close = node('button', 'Tutup');
+  const close = node('button', 'Tutup', 'secondary dialog-close');
   close.type = 'button';
   close.addEventListener('click', () => doneDetail.close());
   const actions = node('div', null, 'ops-actions');
@@ -1125,7 +1132,7 @@ function renderOrderList() {
   const active = loadedOrders.filter(order => !order.cancelled);
   const charges = active.reduce((sum, order) => sum + ops.total(order), 0);
   const packs = active.reduce((sum, order) => sum + order.pentol_order_items.reduce((qty, item) => qty + item.quantity, 0), 0);
-  $('order-metrics').textContent = orderChip === 'done' ? active.length + ' pesanan selesai · Rp' + format.format(charges) + ' terjual & dibayar'
+  $('order-metrics').textContent = orderChip === 'done' ? active.length + ' pesanan selesai (3 bulan terakhir) · Rp' + format.format(charges) + ' · lebih lama: Semua pesanan'
     : active.length + ' aktif · ' + active.filter(order => !order.paid).length + ' belum bayar · '
     + active.filter(order => !order.delivered).length + ' belum antar · Rp' + format.format(charges) + ' tagihan';
   const query = orderSearch.value.trim().toLocaleLowerCase('id');
@@ -1387,11 +1394,14 @@ orderForm.addEventListener('submit', event => {
       return status(error.status === 404 ? 'Database pesanan belum diaktifkan.'
         : ops.errorMessage(error), true);
     }
+    const renamed = draftOrder && draftOrder.customer !== customer
+      && draftOrder.customer.toLocaleLowerCase('id') !== customer.toLocaleLowerCase('id') ? [draftOrder.customer, draftId] : null;
     resetOrderForm();
     orderDate.value = date;
     customerBook = null;
     await refreshAfterOrder('Pesanan tersimpan dan stok batch diperbarui.');
     ops.inbox();
+    if (renamed) await ops.offerRename(renamed[0], customer, renamed[1]);
   });
 });
 

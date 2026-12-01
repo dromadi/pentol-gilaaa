@@ -460,6 +460,11 @@ orderForm.addEventListener('submit', async event => {
       renderCart();
     }
     setCheckoutStep(false);
+    // Varian yang baru disembunyikan toko: sudah dikeluarkan dari keranjang oleh syncCatalog.
+    if (/tidak dijual lagi/.test(stockError)) {
+      feedback.textContent = stockError + ' Keranjang sudah disesuaikan, periksa lagi sebelum melanjutkan.';
+      return;
+    }
     // Jumlah sisa stok tidak ditampilkan ke pembeli.
     feedback.textContent = 'Stok ' + (item ? item.name + ' ' : '') + 'tidak cukup untuk jumlah itu. Jumlah di keranjang sudah disesuaikan, periksa lagi sebelum melanjutkan.';
     return;

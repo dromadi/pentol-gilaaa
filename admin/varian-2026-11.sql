@@ -5,6 +5,7 @@
 -- 2. Daftar kode varian tetap (UR, PK, …) di pentol_batch_stock dihapus; stok tetap wajib merujuk varian yang ada.
 -- 3. pentol_save_product: admin menambah/mengubah varian (nama, ukuran, kategori, harga, dijual).
 -- 4. pentol_catalog_v4: katalog v3 (stok + pre-order) + data varian, hanya varian yang dijual, urut tampil.
+-- 5. Checkout katalog menolak varian yang disembunyikan (pembeli yang masih membuka katalog lama).
 begin;
 
 alter table public.pentol_products add column if not exists size text not null default '';
@@ -76,6 +77,23 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function public.pentol_catalog_v4() from public, anon, authenticated;
 grant execute on function public.pentol_catalog_v4() to anon, authenticated;
+
+-- Permintaan katalog berisi varian yang tidak dijual lagi: ditolak (hint 'stock' → katalog memuat ulang daftar).
+create or replace function public.pentol_inbox_active_only() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare hidden text;
+begin
+  select p.name into hidden from jsonb_to_recordset(new.items) as x(sku text)
+    join public.pentol_products p using (sku) where not p.active order by p.sku limit 1;
+  if found then
+    raise exception 'Varian % tidak dijual lagi.', hidden using errcode = 'P0001', hint = 'stock';
+  end if;
+  return new;
+end $$;
+revoke all on function public.pentol_inbox_active_only() from public, anon, authenticated;
+drop trigger if exists pentol_inbox_active_only on public.pentol_inbox;
+create trigger pentol_inbox_active_only before insert on public.pentol_inbox
+  for each row execute function public.pentol_inbox_active_only();
 
 notify pgrst, 'reload schema';
 commit;

@@ -691,7 +691,10 @@ input[type="file"]::file-selector-button { margin-right: 10px; padding: 8px 14px
   .po-packs { display: none; }
   .po-rows { gap: 5px; }
 }
-.po-detail > .ops-actions button { min-height: 44px; min-width: 120px; }
+.po-detail > .ops-actions { justify-content: flex-end; }
+/* Tombol Tutup sama di semua kotak: putih bergaris, di kanan bawah, tidak bersaing dengan tombol utama. */
+.po-detail > .ops-actions button, .dialog-close { min-height: 44px; min-width: 120px; font-size: 13px; }
+.po-detail > .ops-actions .dialog-close { background: var(--paper); color: #5b4036; border-color: #dcd1c3; box-shadow: none; }
 #prices-body td:last-child { width: 1%; white-space: nowrap; }
 #prices-body td:last-child button { border-radius: 999px; min-height: 36px; padding-inline: 16px; }
 @media (max-width: 620px) {

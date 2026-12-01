@@ -194,7 +194,7 @@ reset role;
 update public.pentol_purchases set expected_on = current_date + 2 where batch_code = 'B9';
 do $$ begin assert (select eta from public.pentol_catalog_v3() where sku='UR') = current_date + 2, 'eta dari PO'; end $$;
 
-\echo '• varian dari admin: tambah, ubah, dipakai di PO & stok, katalog v4, sembunyikan'
+\echo '• varian dari admin: tambah, ubah, dipakai di PO & stok, katalog v4, sembunyikan, checkout ditolak'
 set role authenticated;
 select set_config('request.uid','11111111-1111-1111-1111-111111111111',false);
 select pg_temp.expect_error($$select public.pentol_save_product('{"sku":"B","name":"X","price":1000}')$$, 'Kode varian');
@@ -216,6 +216,7 @@ set role anon;
 do $$ begin
   assert not exists (select 1 from public.pentol_catalog_v4() where sku = 'BK'), 'varian tidak dijual hilang dari katalog';
 end $$;
+select pg_temp.expect_error($$select public.pentol_submit_checkout(gen_random_uuid(),'Q','084444444444','','','[{"sku":"BK","quantity":1}]')$$, 'Bakso Kuah tidak dijual lagi');
 select pg_temp.expect_error($$select public.pentol_save_product('{"sku":"ZZ","name":"Z","price":1}')$$, 'permission denied');
 reset role;
 do $$ begin assert (select price from public.pentol_products where sku = 'BK') = 42000, 'harga diperbarui'; end $$;

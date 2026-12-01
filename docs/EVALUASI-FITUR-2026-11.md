@@ -348,6 +348,14 @@ Sebelumnya daftar varian tertulis di 5 tempat (daftar admin `app.js`, ukuran `op
 - Catatan: `pentol_submit_checkout` belum menolak varian yang tidak dijual (tidak tampil di katalog; risiko kecil).
 - Uji: SQL `varian dari admin…`, admin `Varian & harga: tambah varian…`, katalog `varian dari database…`.
 
+## Perbaikan kecil tanpa menu baru (1 Des)
+
+- **Varian tersembunyi tidak bisa dipesan.** Pembeli yang masih membuka katalog lama lalu checkout varian yang sudah disembunyikan ditolak dengan pesan "Varian … tidak dijual lagi", varian itu keluar dari keranjang, yang lain tetap. Butuh `varian-2026-11.sql` (bagian 5, pemicu di `pentol_inbox`) — belum dijalankan di produksi.
+- **Ganti nama pelanggan di semua pesanannya.** Setelah nama di satu pesanan diubah lewat ✎ Ubah, muncul tawaran "Ganti nama di pesanan lain?" untuk pesanan aktif lain atas nama lama (huruf besar/kecil diabaikan, pesanan batal tidak). Memakai `pentol_edit_order` yang sudah ada: jumlah, harga, bayar & antar tidak berubah; tiap pesanan tercatat di Riwayat Perubahan. Tanpa SQL baru.
+- **Tombol Tutup seragam.** Di kotak rincian pesanan & PO, Tutup kini putih bergaris di kanan bawah (sama seperti di kotak isian), tidak lagi merah seperti tombol utama.
+- **Data dimuat seperlunya (lebih cepat di HP).** Selesai: 3 bulan terakhir (yang lebih lama lewat Semua pesanan per tanggal). Tutup hari: hanya pesanan yang dibuat/diantar/dibayar pada tanggal itu plus yang belum lunas/belum diantar, bukan seluruh riwayat. Cek booking stok: hanya pesanan yang belum selesai diantar.
+- Uji: `ganti nama pelanggan…`, `data dimuat seperlunya…`, katalog `varian disembunyikan saat pembeli checkout…`, SQL `checkout ditolak`. Uji laporan "Bulan ini" kini benar juga di awal bulan (≤ 14 hari = per hari).
+
 ## Perbaikan bug: Antar saat stok kurang & label "Tunggu stok" (25 Nov)
 
 Temuan evaluasi menyeluruh, tanpa SQL:

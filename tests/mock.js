@@ -45,6 +45,9 @@ function matches(o, url) {
       const op = rule.slice(0, dot), arg = rule.slice(dot + 1), v = o[key];
       const a = value(arg), b = value(v);
       if (op === 'eq' && String(v) !== arg) return false;
+      if (op === 'neq' && String(v) === arg) return false;
+      if (op === 'in' && !arg.slice(1, -1).split(',').includes(String(v))) return false;
+      if (op === 'ilike' && String(v).toLowerCase() !== arg.replace(/\\(.)/g, '$1').toLowerCase()) return false;
       if (op === 'lt' && !(v != null && b < a)) return false;
       if (op === 'gte' && !(v != null && b >= a)) return false;
       if (op === 'lte' && !(v != null && b <= a)) return false;
@@ -84,11 +87,11 @@ export async function mockSupabase(page, data) {
     if (table === 'pentol_orders') return json(route, data.orders.filter(o => matches(o, url)));
     if (table === 'pentol_purchases') return json(route, data.purchases || []);
     if (table === 'pentol_purchase_receipts') return json(route, data.receipts || []);
-    if (table === 'pentol_payments') return json(route, data.orders.flatMap(o => o.pentol_payments.map(p =>
+    if (table === 'pentol_payments') return json(route, data.orders.flatMap(o => o.pentol_payments.map(p => ({ order_id: o.id, ...p })).map(p =>
       url.includes('pentol_orders(') ? { ...p, pentol_orders: { customer: o.customer, invoice_no: o.invoice_no, excel_invoice_no: o.excel_invoice_no } } : p))
       .filter(x => matches(x, url)));
     if (table === 'pentol_shipments') return json(route, (data.shipments || []).filter(x => matches(x, url)));
-    if (table === 'pentol_order_items') return json(route, data.orders.flatMap(o => o.cancelled ? [] :
+    if (table === 'pentol_order_items') return json(route, data.orders.flatMap(o => o.cancelled || (o.delivered && url.includes('pentol_orders.delivered=eq.false')) ? [] :
       o.pentol_order_items.map(i => ({ ...i, pentol_orders: { cancelled: o.cancelled } }))));
     return json(route, []);
   });

@@ -260,6 +260,52 @@ export function adminTests(browser, devices, baseUrl) {
     await s.close();
   });
 
+  test('ganti nama pelanggan: tawarkan ganti di pesanan lain atas nama yang sama', async () => {
+    const data = defaultData();
+    data.orders = [order('o1', 'Lia'), order('o2', 'lia', { paid: true, delivered: true, items: [[2, 2]],
+      pentol_payments: [{ id: 'p2', order_id: 'o2', amount: 72000, paid_on: shiftDay(-1) }] }),
+      order('o3', 'Lia', { cancelled: true }), order('o4', 'Budi')];
+    const s = await open(data);
+    await goSub(s.page, 'orders');
+    await s.page.locator('#done-list .po-row', { hasText: 'Lia' }).first().click();
+    await s.page.click('.po-detail .detail-edit');
+    await s.page.fill('#order-form [name=customer]', 'Lia Gedung B');
+    await s.page.click('#save-order');
+    await s.page.waitForSelector('#ops-dialog[open]');
+    equal(await s.page.textContent('#ops-title'), 'Ganti nama di pesanan lain?', 'tawaran muncul');
+    assert((await s.page.textContent('#ops-fields')).includes('Ada 1 pesanan lain'), 'hanya pesanan aktif lain (yang batal tidak)');
+    await s.page.click('#ops-form button:not([type])');
+    await s.page.waitForTimeout(400);
+    const renames = s.data.writes.filter(w => w.fn === 'pentol_edit_order');
+    equal(renames.map(w => [w.body.target, w.body.payload.customer, w.body.payload.items.length]), [['o2', 'Lia Gedung B', 1]], 'pesanan lain ikut diganti');
+    assert(renames[0].body.change_reason.includes('lia → Lia Gedung B') || renames[0].body.change_reason.includes('Lia → Lia Gedung B'), 'alasan tercatat');
+    await s.close();
+  });
+
+  test('data dimuat seperlunya: Selesai 3 bulan, Tutup hari tanpa seluruh riwayat; tombol Tutup seragam', async () => {
+    const s = await open();
+    const urls = [];
+    s.page.on('request', request => { if (request.url().includes('/rest/v1/pentol_orders')) urls.push(decodeURIComponent(request.url())); });
+    await goSub(s.page, 'orders', 'Selesai');
+    assert(urls.some(u => u.includes('paid=eq.true') && u.includes('order_date=gte.')), 'Selesai dibatasi tanggal');
+    assert((await s.page.textContent('#order-metrics')).includes('3 bulan terakhir'), 'keterangan 3 bulan');
+    await s.page.locator('#done-list .po-row').first().click();
+    const close = s.page.locator('.po-detail .dialog-close');
+    equal(await close.textContent(), 'Tutup', 'tombol Tutup');
+    const bg = await close.evaluate(node => getComputedStyle(node).backgroundColor);
+    const save = await s.page.locator('#ops-close').evaluate(node => getComputedStyle(node).backgroundColor);
+    equal(bg, save, 'Tutup rincian = Tutup dialog (putih bergaris)');
+    await close.click();
+    await goSub(s.page, 'finance');
+    await s.page.waitForTimeout(500);
+    urls.length = 0;
+    await s.page.click('#subtabs >> text=Tutup hari');
+    await s.page.waitForSelector('.close-section');
+    const filtered = u => /order_date=eq\.|paid=eq\.false|delivered=eq\.false|delivered_at=gte\.|id=in\./.test(u);
+    assert(urls.length && urls.every(filtered), 'Tutup hari tidak memuat seluruh riwayat: ' + urls.filter(u => !filtered(u)).join(' | '));
+    await s.close();
+  });
+
   test('perbaikan A: promosi tanpa angka stok, tombol + bulat di HP, nama halaman konsisten', async () => {
     const s = await open();
     await s.page.click('#more-menu');
@@ -872,8 +918,9 @@ export function adminTests(browser, devices, baseUrl) {
     equal(await mode(), 'month', 'tahun ini: per bulan');
     await s.page.click('.period-chips >> text=Bulan ini');
     await s.page.waitForTimeout(500);
-    equal(await mode(), 'week', 'bulan ini: per minggu');
-    await s.page.click('.breakdown-switch >> text=Per hari');
+    // Awal bulan (≤ 14 hari berjalan) otomatis per hari.
+    equal(await mode(), Number(t.slice(8)) > 14 ? 'week' : 'day', 'bulan ini: per minggu (awal bulan: per hari)');
+    if (await mode() === 'week') await s.page.click('.breakdown-switch >> text=Per hari');
     equal(await mode(), 'day', 'bisa pindah ke per hari');
     const todayRow = s.page.locator('.report-breakdown tbody tr').first();
     assert((await todayRow.textContent()).includes('Rp32.000'), 'baris hari ini: laba 72.000 − 2×20.000');

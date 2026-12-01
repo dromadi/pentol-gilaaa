@@ -165,6 +165,30 @@ export function catalogTests(browser, devices, baseUrl) {
     await s.close();
   });
 
+  test('varian disembunyikan saat pembeli checkout: ditolak, keluar dari keranjang, pesan jelas', async () => {
+    const row = (sku, name) => ({ sku, name, size: '9 pcs / pack', category: 'Pentol', price: 36000, available: 1, max_qty: null, preorder: false, eta: null });
+    let hidden = false;
+    const s = await open((route, fn) => {
+      if (fn === 'pentol_submit_checkout') hidden = true;
+      if (fn === 'pentol_submit_checkout') return json(route, { code: 'P0001', hint: 'stock', message: 'Varian Pentol Jamur tidak dijual lagi.', details: null }, 400);
+      if (fn === 'pentol_catalog_v4') return json(route, hidden ? [row('UR', 'Pentol Urat')] : [row('UR', 'Pentol Urat'), row('JM', 'Pentol Jamur')]);
+      return json(route, catalog());
+    });
+    await card(s.page, 'UR').locator('[data-add]').click();
+    await card(s.page, 'JM').locator('[data-add]').click();
+    await s.page.click('#dock [data-cart]');
+    await s.page.click('#continue-checkout');
+    await s.page.fill('[name=buyer]', 'Budi');
+    await s.page.fill('[name=phone]', '081234567890');
+    await s.page.click('#whatsapp');
+    await s.page.waitForTimeout(500);
+    const message = await s.page.textContent('#feedback');
+    assert(message.startsWith('Varian Pentol Jamur tidak dijual lagi.'), 'pesan jelas: ' + message);
+    assert(!(await s.page.textContent('#cart-items')).includes('Jamur'), 'keluar dari keranjang');
+    assert((await s.page.textContent('#cart-items')).includes('Urat'), 'varian lain tetap');
+    await s.close();
+  });
+
   test('CSP katalog memblokir skrip sisipan', async () => {
     const s = await open(route => json(route, catalog()));
     const ran = await s.page.evaluate(() => new Promise(resolve => {
