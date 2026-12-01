@@ -14,9 +14,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Pentol Admin">
 <title>Admin · Pentol Gilaaa Surabaya</title>
-<link rel="stylesheet" href="style.css?v=rapi-52">
+<link rel="stylesheet" href="style.css?v=peran-53">
 <script defer src="vendor/jszip.min.js"></script>
-<script type="module" src="app.js?v=rapi-52"></script>
+<script type="module" src="app.js?v=peran-53"></script>
 </head>
 <body>
 <header class="app-header"><div class="bar">
@@ -50,9 +50,9 @@
 <button type="button" data-view="stock" aria-pressed="false"><span class="nav-icon" aria-hidden="true">▦</span><span>Stok</span></button>
 <button type="button" data-view="finance" aria-pressed="false"><span class="nav-icon" aria-hidden="true">↗</span><span>Laporan</span></button>
 <button type="button" data-view="promotions" aria-pressed="false"><span class="nav-icon" aria-hidden="true">✳</span><span>Promosi</span></button>
-<p class="sidebar-caption">PEMBUKUAN EXCEL</p>
-<button type="button" data-view="reconcile" aria-pressed="false"><span class="nav-icon" aria-hidden="true">≋</span><span>Rekonsiliasi Excel</span></button>
-<button type="button" data-view="history" aria-pressed="false"><span class="nav-icon" aria-hidden="true">◴</span><span>Riwayat Perubahan</span></button>
+<p class="sidebar-caption owner-only">PEMBUKUAN EXCEL</p>
+<button type="button" data-view="reconcile" aria-pressed="false" class="owner-only"><span class="nav-icon" aria-hidden="true">≋</span><span>Rekonsiliasi Excel</span></button>
+<button type="button" data-view="history" aria-pressed="false" class="owner-only"><span class="nav-icon" aria-hidden="true">◴</span><span>Riwayat Perubahan</span></button>
 </nav>
 </aside>
 <nav class="bottom-nav" aria-label="Menu cepat">
@@ -69,7 +69,7 @@
 <div id="today-body" aria-live="polite"></div>
 </section>
 <section id="stock" class="panel" hidden>
-<div class="section-head"><div><p class="eyebrow">INVENTORI</p><h2 tabindex="-1" id="stock-title">Stok</h2><p id="stock-desc">Stok bertambah lewat Terima barang di Restok &amp; PO, dan berkurang lewat pesanan.</p></div><div class="head-actions"><button type="button" id="opname-start" class="secondary" hidden>🧊 Hitung stok</button><button type="button" id="new-entry" class="secondary">Catat restok →</button></div></div>
+<div class="section-head"><div><p class="eyebrow">INVENTORI</p><h2 tabindex="-1" id="stock-title">Stok</h2><p id="stock-desc">Stok bertambah lewat Terima barang di Restok &amp; PO, dan berkurang lewat pesanan.</p></div><div class="head-actions"><button type="button" id="opname-start" class="secondary owner-only" hidden>🧊 Hitung stok</button><button type="button" id="new-entry" class="secondary">Catat restok →</button></div></div>
 <form id="batch-form" class="editor" hidden>
 <h3 id="editor-title">Koreksi jumlah diterima</h3>
 <p id="editor-target"></p>

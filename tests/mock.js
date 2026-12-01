@@ -71,6 +71,7 @@ export async function mockSupabase(page, data) {
     if (path.startsWith('/auth/v1/token')) return json(route, { access_token: 'a', refresh_token: 'r', expires_in: 3600 });
     if (path.startsWith('/rest/v1/rpc/')) {
       const fn = path.split('/').pop();
+      if (fn === 'pentol_my_role') return data.role ? json(route, data.role) : route.fulfill({ status: 204 });
       if (data.missingRpc?.includes(fn)) return json(route, { code: 'PGRST202', message: 'Could not find the function' }, 404);
       const body = JSON.parse(request.postData() || '{}');
       data.writes.push({ fn, body });

@@ -1,5 +1,5 @@
 import { supabaseUrl, supabasePublishableKey } from './config.js';
-import { initOperations } from './operations.js?v=rapi-52';
+import { initOperations } from './operations.js?v=peran-53';
 
 const products = new Map([
   ['UR','Pentol Urat'], ['PK','Pentol Kecil'], ['TP','Tahu Pentol'],
@@ -359,6 +359,7 @@ function renderStock() {
     const button = document.createElement('button');
     button.className = 'secondary';
     button.textContent = 'Koreksi';
+    button.classList.add('owner-only');
     button.type = 'button';
     button.setAttribute('aria-label', 'Koreksi diterima ' + row.batch_code + ' ' + products.get(row.sku));
     button.addEventListener('click', () => { if (!busy) edit(row); });
@@ -465,6 +466,7 @@ function releaseHistory() {
 
 async function showDashboard() {
   // Varian & harga dulu, agar daftar varian (termasuk varian baru) sudah benar saat stok ditampilkan.
+  await loadRole();
   await ops.loadPrices().catch(() => {});
   await loadRows();
   $('signin').hidden = true;
@@ -597,6 +599,23 @@ const viewGroups = {
   finance: [['finance', 'Laba waktu'], ['profitVariant', 'Laba varian'], ['prices', 'Varian & harga'], ['closeDay', 'Tutup hari']],
   reconcile: [['reconcile', 'Rekonsiliasi'], ['dataExcel', 'Impor & ekspor']]
 };
+// Peran: 'owner' (super admin) melihat semua; 'admin' (karyawan) tanpa laporan laba, harga & varian,
+// Rekonsiliasi Excel, Impor/ekspor, Riwayat, koreksi stok & hitung stok. Database ikut menolak aksinya (peran-2026-12.sql).
+let role = 'owner';
+const ownerViews = new Set(['finance', 'profitVariant', 'prices', 'reconcile', 'dataExcel', 'history']);
+const allowed = view => role === 'owner' || !ownerViews.has(view);
+const groupTabs = group => viewGroups[group].filter(([id]) => allowed(id));
+async function loadRole() {
+  try {
+    role = await request('/rest/v1/rpc/pentol_my_role', { method:'POST', body:{} }) === 'admin' ? 'admin' : 'owner';
+  } catch (error) {
+    // Sebelum peran-2026-12.sql dijalankan semua admin masih berakses penuh.
+    if (error.status !== 404) throw error;
+    role = 'owner';
+  }
+  document.body.dataset.role = role;
+  for (const group of Object.keys(viewGroups)) if (!allowed(lastInGroup[group])) lastInGroup[group] = groupTabs(group)[0]?.[0];
+}
 const groupOf = view => Object.keys(viewGroups).find(group => viewGroups[group].some(([id]) => id === view));
 const lastInGroup = Object.fromEntries(Object.keys(viewGroups).map(group => [group, viewGroups[group][0][0]]));
 // "Perlu tindakan" dan "Semua pesanan" memakai panel yang sama (#orders) dengan tampilan berbeda.
@@ -612,10 +631,10 @@ let currentView = (() => {
 function renderSubtabs(group, view) {
   const bar = $('subtabs');
   bar.hidden = !group;
-  bar.classList.toggle('many', Boolean(group) && viewGroups[group].length > 3);
-  bar.style.setProperty('--tabs', group ? viewGroups[group].length : 1);
+  bar.classList.toggle('many', Boolean(group) && groupTabs(group).length > 3);
+  bar.style.setProperty('--tabs', group ? groupTabs(group).length : 1);
   if (!group) return bar.replaceChildren();
-  bar.replaceChildren(...viewGroups[group].map(([id, label]) => {
+  bar.replaceChildren(...groupTabs(group).map(([id, label]) => {
     const tab = document.createElement('button');
     tab.type = 'button';
     tab.textContent = label;
@@ -629,6 +648,7 @@ function renderSubtabs(group, view) {
 
 function selectView(view, packingMode, { keepScroll = false, fromHistory = false } = {}) {
   if (view === 'packing' && deliveryModes.includes(packingMode)) view = 'delivery';
+  if (!allowed(view)) view = groupOf(view) && groupTabs(groupOf(view))[0]?.[0] || 'today';
   const group = groupOf(view);
   if (group) lastInGroup[group] = view;
   currentView = view;
@@ -669,7 +689,7 @@ $('refresh-view').addEventListener('click', () => run($('refresh-view'), async (
 }));
 
 // Menu utama membuka bagian terakhir yang dipakai di grup itu.
-const openNav = view => selectView(viewGroups[view] ? lastInGroup[view] : view);
+const openNav = view => selectView(viewGroups[view] ? lastInGroup[view] || view : view);
 menuButtons.forEach(button => button.addEventListener('click', () => openNav(button.dataset.view)));
 $('refresh-today').addEventListener('click', () => run($('refresh-today'), async () => {
   try { await loadRows(); }

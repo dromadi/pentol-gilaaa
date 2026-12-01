@@ -96,7 +96,7 @@ export function initOperations({ $, request, status, products, prices, today, fo
   }
 
   function errorMessage(error) {
-    const known = /^(Booking lama |Pesanan |Isi 1|Periksa varian|Gabungkan varian|Varian batch |Pilih jumlah|Jumlah |Stok fisik|Nominal |Pilih 1|Varian tidak|PO tidak |Penerimaan |Tanggal antar |Nomor invoice |Alasan koreksi |Stok berubah |Teks tidak |Aksi \d|Tidak ada aksi|Konfirmasi salah|Ketik persis|Cadangan gagal|Fitur hapus|Kode varian|Nama varian|Harga tidak valid|Varian:)/;
+    const known = /^(Booking lama |Pesanan |Isi 1|Periksa varian|Gabungkan varian|Varian batch |Pilih jumlah|Jumlah |Stok fisik|Nominal |Pilih 1|Varian tidak|PO tidak |Penerimaan |Tanggal antar |Nomor invoice |Alasan koreksi |Stok berubah |Teks tidak |Aksi \d|Tidak ada aksi|Konfirmasi salah|Ketik persis|Cadangan gagal|Fitur hapus|Kode varian|Nama varian|Harga tidak valid|Varian:|Khusus super admin)/;
     return known.test(error.message) ? error.message : 'Perubahan belum terkonfirmasi. Muat ulang daftar sebelum mencoba lagi.';
   }
 
@@ -864,7 +864,7 @@ export function initOperations({ $, request, status, products, prices, today, fo
       .format(new Date(date + 'T00:00:00Z'));
     const age = backupAge();
     const reminder = age === null || age >= 7 ? (() => {
-      const box = el('section', undefined, 'backup-reminder');
+      const box = el('section', undefined, 'backup-reminder owner-only');
       box.append(el('p', '🛟 ' + backupLabel() + ' Unduh cadangan seminggu sekali agar data aman.'),
         button('Unduh cadangan', event => downloadBackup(event.currentTarget)));
       return box;
@@ -872,7 +872,7 @@ export function initOperations({ $, request, status, products, prices, today, fo
     const opnameDays = (await hasOpsTools().catch(() => false)) ? opnameAge() : 0;
     if (getSession() !== session) return;
     const opnameReminder = opnameDays === null || opnameDays >= 7 ? (() => {
-      const box = el('section', undefined, 'backup-reminder opname-reminder');
+      const box = el('section', undefined, 'backup-reminder opname-reminder owner-only');
       box.append(el('p', '🧊 ' + (opnameDays === null ? 'Belum pernah hitung stok fisik di perangkat ini.' : 'Hitung stok terakhir ' + opnameDays + ' hari lalu.')
         + ' Cocokkan isi freezer seminggu sekali agar stok tepat.'),
         button('Hitung stok', () => { selectView('stock'); opnameDialog(); }));

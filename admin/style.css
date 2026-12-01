@@ -768,3 +768,6 @@ input[type="file"]::file-selector-button { margin-right: 10px; padding: 8px 14px
   .quick-order { width: 58px; height: 58px; min-height: 0; padding: 0; border-radius: 50%; font-size: 30px; line-height: 1; display: grid; place-items: center; }
   .quick-order-label { display: none; }
 }
+
+/* Peran karyawan (admin biasa): menu & tombol khusus super admin disembunyikan. Database juga menolak aksinya. */
+body[data-role="admin"] .owner-only { display: none !important; }

@@ -348,6 +348,24 @@ Sebelumnya daftar varian tertulis di 5 tempat (daftar admin `app.js`, ukuran `op
 - Catatan: `pentol_submit_checkout` belum menolak varian yang tidak dijual (tidak tampil di katalog; risiko kecil).
 - Uji: SQL `varian dari admin…`, admin `Varian & harga: tambah varian…`, katalog `varian dari database…`.
 
+## Super admin & admin (1 Des)
+
+Persiapan menambah karyawan (dan nanti cabang). Butuh `admin/peran-2026-12.sql` (no. 17 di `admin/README.md`); sebelum dijalankan semua admin tetap berakses penuh.
+
+| | Super admin (pemilik) | Admin (karyawan) |
+|---|---|---|
+| Hari Ini, Pesanan (catat, ubah, antar, bayar, koreksi pesanan), Tagihan | ✓ | ✓ |
+| Stok, Restok & PO, Terima barang, Promosi, Tutup hari | ✓ | ✓ |
+| Laba waktu, Laba varian, Varian & harga (ubah harga/varian) | ✓ | — |
+| Koreksi stok diterima, Hitung stok (opname) | ✓ | — |
+| Rekonsiliasi Excel, Impor & ekspor, Hapus semua transaksi, Unduh cadangan, Riwayat Perubahan | ✓ | — |
+
+- **Ditolak database** (bukan hanya tombol disembunyikan): hapus semua transaksi, ubah harga, simpan varian, koreksi stok diterima, hitung stok, Rekonsiliasi Excel → pesan "Khusus super admin". Caranya: fungsi asli diganti nama `…_inner` (tidak bisa dipanggil langsung) dan fungsi bernama sama memeriksa peran dulu.
+- **Hanya disembunyikan di aplikasi**: laporan laba, Impor & ekspor, cadangan, Riwayat. Karyawan yang paham teknis masih bisa membaca data lewat API (mis. harga modal di PO, yang memang dipakai saat Restok). Membatasi baca per kolom baru masuk akal saat cabang (data per cabang).
+- Koreksi pesanan (batal bayar, koreksi antar) tetap untuk karyawan karena kesalahan catat sering terjadi di lapangan; semuanya tercatat di Riwayat Perubahan yang hanya dilihat super admin.
+- Menambah karyawan: buat akun di Supabase Authentication, lalu satu baris SQL dengan email (contoh di `admin/README.md` dan di kepala `peran-2026-12.sql`).
+- Uji: browser `peran karyawan…`; SQL `peran: admin biasa ditolak…` (termasuk menjalankan ulang file lama lalu file peran).
+
 ## Perbaikan kecil tanpa menu baru (1 Des)
 
 - **Varian tersembunyi tidak bisa dipesan.** Pembeli yang masih membuka katalog lama lalu checkout varian yang sudah disembunyikan ditolak dengan pesan "Varian … tidak dijual lagi", varian itu keluar dari keranjang, yang lain tetap. Butuh `varian-2026-11.sql` (bagian 5, pemicu di `pentol_inbox`) — belum dijalankan di produksi.

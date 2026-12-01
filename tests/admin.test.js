@@ -306,6 +306,33 @@ export function adminTests(browser, devices, baseUrl) {
     await s.close();
   });
 
+  test('peran karyawan: tanpa laporan laba, harga, Rekonsiliasi, Riwayat, koreksi & hitung stok', async () => {
+    const data = defaultData();
+    data.role = 'admin';
+    const s = await open(data);
+    assert(!await s.page.isVisible('.backup-reminder'), 'tanpa pengingat cadangan');
+    await goSub(s.page, 'finance');
+    equal(await s.page.$$eval('#subtabs button', xs => xs.map(x => x.textContent)), ['Tutup hari'], 'Laporan: hanya Tutup hari');
+    assert(await s.page.isVisible('#closeDay'), 'Laporan langsung membuka Tutup hari');
+    await goSub(s.page, 'stock', 'Per batch & koreksi');
+    equal(await s.page.locator('#stock button:visible', { hasText: 'Koreksi' }).count(), 0, 'tanpa tombol Koreksi stok');
+    assert(!await s.page.isVisible('#opname-start'), 'tanpa Hitung stok');
+    await s.page.click('#more-menu');
+    for (const view of ['reconcile', 'history']) assert(!await s.page.isVisible(`#admin-menu [data-view=${view}]`), 'menu ' + view + ' tersembunyi');
+    assert(await s.page.isVisible('#admin-menu [data-view=promotions]'), 'Promosi tetap ada');
+    await s.page.goto(s.page.url().replace(/#.*$/, '') + '#prices');
+    await s.page.waitForTimeout(800);
+    assert(!await s.page.isVisible('#prices'), 'alamat langsung ke Varian & harga dialihkan');
+    await goSub(s.page, 'orders');
+    assert(await s.page.isVisible('#done-list .po-row'), 'pesanan tetap bisa dikelola');
+    equal(s.problems, [], 'tanpa error');
+    await s.close();
+    const owner = await open();
+    await goSub(owner.page, 'finance');
+    equal(await owner.page.$$eval('#subtabs button', xs => xs.length), 4, 'super admin: semua sub menu Laporan');
+    await owner.close();
+  });
+
   test('perbaikan A: promosi tanpa angka stok, tombol + bulat di HP, nama halaman konsisten', async () => {
     const s = await open();
     await s.page.click('#more-menu');

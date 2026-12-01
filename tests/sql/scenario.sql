@@ -12,7 +12,7 @@ end $$;
 grant execute on function pg_temp.expect_error(text,text) to anon, authenticated;
 
 insert into auth.users values ('11111111-1111-1111-1111-111111111111'),('22222222-2222-2222-2222-222222222222');
-insert into pentol_admins values ('11111111-1111-1111-1111-111111111111');
+insert into pentol_admins (user_id, role) values ('11111111-1111-1111-1111-111111111111', 'owner');
 
 \echo '• publik: fungsi lama dicabut, tabel tertutup'
 set role anon;
@@ -220,4 +220,38 @@ select pg_temp.expect_error($$select public.pentol_submit_checkout(gen_random_uu
 select pg_temp.expect_error($$select public.pentol_save_product('{"sku":"ZZ","name":"Z","price":1}')$$, 'permission denied');
 reset role;
 do $$ begin assert (select price from public.pentol_products where sku = 'BK') = 42000, 'harga diperbarui'; end $$;
+\echo '• peran: admin biasa ditolak untuk aksi super admin, aksi harian tetap bisa'
+insert into auth.users values ('33333333-3333-3333-3333-333333333333');
+insert into pentol_admins (user_id) values ('33333333-3333-3333-3333-333333333333');
+do $$ begin
+  assert (select role from public.pentol_admins where user_id = '33333333-3333-3333-3333-333333333333') = 'admin', 'admin baru = karyawan';
+  assert to_regprocedure('public.pentol_save_product_inner(jsonb)') is not null, 'fungsi asli dipindah (juga setelah file lama dijalankan ulang)';
+  assert (select prosrc from pg_proc where oid = to_regprocedure('public.pentol_save_product(jsonb)')) like '%pentol_assert_owner%', 'pembungkus terpasang';
+end $$;
+set role authenticated;
+select set_config('request.uid','33333333-3333-3333-3333-333333333333',false);
+do $$ begin assert public.pentol_my_role() = 'admin', 'peran terbaca'; end $$;
+select pg_temp.expect_error($$select public.pentol_wipe_transactions('HAPUS SEMUA')$$, 'Khusus super admin');
+select pg_temp.expect_error($$select public.pentol_save_product('{"sku":"ZZ","name":"Z","price":1}')$$, 'Khusus super admin');
+select pg_temp.expect_error($$select public.pentol_admin_action('price','{"sku":"UR","price":1}')$$, 'Khusus super admin');
+select pg_temp.expect_error($$select public.pentol_stock_opname('[]','x')$$, 'Khusus super admin');
+select pg_temp.expect_error($$select public.pentol_correct_received(gen_random_uuid(),1,1,current_date,'x')$$, 'Khusus super admin');
+select pg_temp.expect_error($$select public.pentol_reconcile_with_history('stock',gen_random_uuid(),1,'{}','x')$$, 'Khusus super admin');
+select pg_temp.expect_error($$select public.pentol_save_product_inner('{"sku":"ZZ","name":"Z","price":1}')$$, 'permission denied');
+select public.pentol_admin_action('purchase','{"batch_code":"B30","supplier":"Pusat","shipping":0,"packaging":0,"other_cost":0,"items":[{"sku":"UR","quantity":5,"unit_cost":20000}]}');
+select public.pentol_order_action('create','cccccccc-0000-0000-0000-000000000098',null,
+  (select jsonb_build_object('date',current_date,'customer','Staf','items',jsonb_build_array(jsonb_build_object('stock_id',id,'quantity',1,'unit_price',40000)))
+   from public.pentol_batch_stock where sku='BK' limit 1));
+reset role;
+do $$ begin
+  assert exists (select 1 from public.pentol_purchases where batch_code = 'B30'), 'karyawan tetap bisa catat PO';
+  assert exists (select 1 from public.pentol_orders where customer = 'Staf'), 'karyawan tetap bisa catat pesanan';
+  assert (select price from public.pentol_products where sku = 'UR') <> 1, 'harga tidak berubah';
+end $$;
+set role authenticated;
+select set_config('request.uid','11111111-1111-1111-1111-111111111111',false);
+do $$ begin assert public.pentol_my_role() = 'owner', 'pemilik = super admin'; end $$;
+select public.pentol_admin_action('price','{"sku":"UR","price":37000}');
+reset role;
+do $$ begin assert (select price from public.pentol_products where sku = 'UR') = 37000, 'super admin bisa ubah harga'; end $$;
 \echo 'SQL: semua pemeriksaan lolos.'
