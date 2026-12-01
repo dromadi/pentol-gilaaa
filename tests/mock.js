@@ -60,6 +60,9 @@ function matches(o, url) {
 
 const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
+// Token tiruan berbentuk JWT (header.payload.tanda) dengan email, seperti token Supabase.
+const fakeJwt = email => ['{"alg":"none"}', JSON.stringify({ email })].map(x => Buffer.from(x).toString('base64url')).join('.') + '.x';
+
 export async function mockSupabase(page, data) {
   await page.route('https://fonts.googleapis.com/**', r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   await page.route(SUPABASE + '/**', route => {
@@ -68,9 +71,10 @@ export async function mockSupabase(page, data) {
     const path = new URL(url).pathname;
     if (path.startsWith('/auth/v1/')) (data.auth ||= []).push(path + new URL(url).search);
     if (path.startsWith('/auth/v1/logout')) return route.fulfill({ status: 204 });
-    if (path.startsWith('/auth/v1/token')) return json(route, { access_token: 'a', refresh_token: 'r', expires_in: 3600 });
+    if (path.startsWith('/auth/v1/token')) return json(route, { access_token: fakeJwt(data.email || 'pemilik@contoh.com'), refresh_token: 'r', expires_in: 3600 });
     if (path.startsWith('/rest/v1/rpc/')) {
       const fn = path.split('/').pop();
+      if (fn === 'pentol_team') return json(route, data.team || []);
       if (fn === 'pentol_my_role') return data.role ? json(route, data.role) : route.fulfill({ status: 204 });
       if (data.missingRpc?.includes(fn)) return json(route, { code: 'PGRST202', message: 'Could not find the function' }, 404);
       const body = JSON.parse(request.postData() || '{}');
@@ -81,6 +85,7 @@ export async function mockSupabase(page, data) {
     const table = path.split('/').pop();
     (data.reads ||= []).push(table);
     if (data.missing?.includes(table)) return json(route, { code: 'PGRST205', message: 'table not found' }, 404);
+    if (table === 'pentol_reconciliation_history') return json(route, data.history || []);
     if (table === 'pentol_admins') return json(route, [{ user_id: 'x' }]);
     if (table === 'pentol_batch_stock') return json(route, data.stock);
     if (table === 'pentol_inbox') return json(route, data.inbox.filter(entry => matches(entry, url)));

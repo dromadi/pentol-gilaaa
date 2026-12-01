@@ -771,3 +771,5 @@ input[type="file"]::file-selector-button { margin-right: 10px; padding: 8px 14px
 
 /* Peran karyawan (admin biasa): menu & tombol khusus super admin disembunyikan. Database juga menolak aksinya. */
 body[data-role="admin"] .owner-only { display: none !important; }
+/* Nama pengguna yang sedang masuk (menggantikan "Surabaya" setelah masuk). */
+body[data-role] #brand-sub { text-transform: none; letter-spacing: .3px; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

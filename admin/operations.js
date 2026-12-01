@@ -1930,9 +1930,13 @@ export function initOperations({ $, request, status, products, prices, today, fo
   async function history(target) {
     const session = getSession();
     target.textContent = 'Memuat riwayat…';
-    let entries;
+    let entries, team;
     try {
-      entries = await request(root + historyPath + '?select=*&order=id.desc&limit=100');
+      [entries, team] = await Promise.all([
+        request(root + historyPath + '?select=*&order=id.desc&limit=100'),
+        // Email pencatat (butuh peran-2026-12.sql; sebelumnya tampil ID singkat).
+        request(root + 'rpc/pentol_team', {method:'POST', body:{}}).catch(() => [])
+      ]);
     } catch (error) {
       if (error.status !== 404) throw error;
       if (getSession() === session) target.textContent = 'Riwayat tersedia setelah migrasi rekonsiliasi dijalankan di Supabase.';
@@ -1957,8 +1961,10 @@ export function initOperations({ $, request, status, products, prices, today, fo
     };
     const actions = {stock:'Stok',ship:'Pengantaran',pay:'Pembayaran',void_pay:'Batal bayar',unship:'Koreksi antar',
       cancel_rest:'Batal sisa',edit:'Ubah pesanan'};
-    target.replaceChildren(table(['Waktu WIB','Admin (ID)','Data','Sebelum','Sesudah','Alasan'],
-      entries.map(row => [time.format(new Date(row.changed_at)),row.changed_by,
+    const emails = new Map((team || []).map(member => [member.user_id, member.email]));
+    const who = id => emails.get(id) || (id ? 'ID ' + String(id).slice(0, 8) : '—');
+    target.replaceChildren(table(['Waktu WIB','Oleh','Data','Sebelum','Sesudah','Alasan'],
+      entries.map(row => [time.format(new Date(row.changed_at)),who(row.changed_by),
         (actions[row.action] || row.action) + ' · ' + row.label,describe(row.before_value),describe(row.after_value),row.reason]),
       'Belum ada koreksi yang tercatat.'));
   }

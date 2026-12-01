@@ -221,7 +221,8 @@ select pg_temp.expect_error($$select public.pentol_save_product('{"sku":"ZZ","na
 reset role;
 do $$ begin assert (select price from public.pentol_products where sku = 'BK') = 42000, 'harga diperbarui'; end $$;
 \echo '• peran: admin biasa ditolak untuk aksi super admin, aksi harian tetap bisa'
-insert into auth.users values ('33333333-3333-3333-3333-333333333333');
+insert into auth.users values ('33333333-3333-3333-3333-333333333333', 'staf@contoh.com');
+update auth.users set email = 'pemilik@contoh.com' where id = '11111111-1111-1111-1111-111111111111';
 insert into pentol_admins (user_id) values ('33333333-3333-3333-3333-333333333333');
 do $$ begin
   assert (select role from public.pentol_admins where user_id = '33333333-3333-3333-3333-333333333333') = 'admin', 'admin baru = karyawan';
@@ -231,6 +232,7 @@ end $$;
 set role authenticated;
 select set_config('request.uid','33333333-3333-3333-3333-333333333333',false);
 do $$ begin assert public.pentol_my_role() = 'admin', 'peran terbaca'; end $$;
+select pg_temp.expect_error($$select * from public.pentol_team()$$, 'Khusus super admin');
 select pg_temp.expect_error($$select public.pentol_wipe_transactions('HAPUS SEMUA')$$, 'Khusus super admin');
 select pg_temp.expect_error($$select public.pentol_save_product('{"sku":"ZZ","name":"Z","price":1}')$$, 'Khusus super admin');
 select pg_temp.expect_error($$select public.pentol_admin_action('price','{"sku":"UR","price":1}')$$, 'Khusus super admin');
@@ -251,6 +253,9 @@ end $$;
 set role authenticated;
 select set_config('request.uid','11111111-1111-1111-1111-111111111111',false);
 do $$ begin assert public.pentol_my_role() = 'owner', 'pemilik = super admin'; end $$;
+do $$ begin
+  assert (select array_agg(email order by email) from public.pentol_team()) = array['pemilik@contoh.com','staf@contoh.com'], 'daftar tim dengan email';
+end $$;
 select public.pentol_admin_action('price','{"sku":"UR","price":37000}');
 reset role;
 do $$ begin assert (select price from public.pentol_products where sku = 'UR') = 37000, 'super admin bisa ubah harga'; end $$;

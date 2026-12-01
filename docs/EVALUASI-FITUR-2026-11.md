@@ -348,6 +348,13 @@ Sebelumnya daftar varian tertulis di 5 tempat (daftar admin `app.js`, ukuran `op
 - Catatan: `pentol_submit_checkout` belum menolak varian yang tidak dijual (tidak tampil di katalog; risiko kecil).
 - Uji: SQL `varian dari admin…`, admin `Varian & harga: tambah varian…`, katalog `varian dari database…`.
 
+## Siapa yang masuk & siapa yang mengubah (1 Des)
+
+- **Di bawah nama toko** (pojok kiri atas) tampil akun yang sedang masuk dan perannya, mis. `andi · Karyawan` / `pemilik · Super admin` (email lengkap saat ditekan lama/diarahkan). Setelah Keluar kembali "Surabaya". Email dibaca dari token masuk, tanpa permintaan tambahan.
+- **Riwayat Perubahan**: kolom "Admin (ID)" (UUID panjang) diganti **Oleh** berisi email pencatat, dari `pentol_team()` (khusus super admin, di `peran-2026-12.sql`). Admin yang sudah dicabut tampil sebagai `ID 1a2b3c4d`.
+- Kata sandi karyawan (pengaturan Supabase, tanpa kode): Authentication → Sign In / Providers → Email → *Minimum password length* 10 dan centang *Leaked password protection* (bila tersedia di paket).
+- Uji: `siapa yang masuk tampil di atas; Riwayat menampilkan email pencatat`; SQL `pentol_team` (super admin dapat email, karyawan ditolak).
+
 ## Super admin & admin (1 Des)
 
 Persiapan menambah karyawan (dan nanti cabang). Butuh `admin/peran-2026-12.sql` (no. 17 di `admin/README.md`); sebelum dijalankan semua admin tetap berakses penuh.

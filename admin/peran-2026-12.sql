@@ -10,6 +10,7 @@
 --    Caranya: fungsi asli diganti nama menjadi ..._inner (tidak bisa dipanggil langsung), lalu fungsi
 --    bernama sama memeriksa peran dulu sebelum meneruskan.
 -- 3. pentol_my_role(): peran akun yang sedang masuk, untuk menyembunyikan menu di aplikasi.
+-- 4. pentol_team(): email & peran semua admin (khusus super admin), agar Riwayat Perubahan menampilkan pencatatnya.
 --
 -- Menambah karyawan (setelah akunnya dibuat di Authentication → Users → Add user):
 --   insert into public.pentol_admins (user_id, role)
@@ -39,6 +40,16 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function public.pentol_my_role() from public, anon, authenticated;
 grant execute on function public.pentol_my_role() to authenticated;
+
+create or replace function public.pentol_team() returns table(user_id uuid, email text, role text)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.pentol_assert_owner();
+  return query select a.user_id, u.email::text, a.role
+    from public.pentol_admins a join auth.users u on u.id = a.user_id order by a.role desc, u.email;
+end $$;
+revoke all on function public.pentol_team() from public, anon, authenticated;
+grant execute on function public.pentol_team() to authenticated;
 
 -- Pindahkan fungsi asli ke ..._inner. Bila fungsi asli tertimpa (file lama dijalankan ulang), versi barunya
 -- yang dipindahkan, jadi isi terbaru tetap dipakai.

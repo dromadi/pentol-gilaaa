@@ -1,5 +1,5 @@
 import { supabaseUrl, supabasePublishableKey } from './config.js';
-import { initOperations } from './operations.js?v=peran-53';
+import { initOperations } from './operations.js?v=pengguna-54';
 
 const products = new Map([
   ['UR','Pentol Urat'], ['PK','Pentol Kecil'], ['TP','Tahu Pentol'],
@@ -192,6 +192,9 @@ function resetEditor() {
 
 function endSession(message) {
   session = null;
+  $('brand-sub').textContent = 'Surabaya';
+  $('brand-sub').title = '';
+  delete document.body.dataset.role;
   saveSession(null);
   rows = [];
   orderLoad++;
@@ -605,6 +608,12 @@ let role = 'owner';
 const ownerViews = new Set(['finance', 'profitVariant', 'prices', 'reconcile', 'dataExcel', 'history']);
 const allowed = view => role === 'owner' || !ownerViews.has(view);
 const groupTabs = group => viewGroups[group].filter(([id]) => allowed(id));
+function sessionEmail() {
+  try {
+    const part = session.accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(decodeURIComponent(escape(atob(part)))).email || '';
+  } catch { return ''; }
+}
 async function loadRole() {
   try {
     role = await request('/rest/v1/rpc/pentol_my_role', { method:'POST', body:{} }) === 'admin' ? 'admin' : 'owner';
@@ -614,6 +623,11 @@ async function loadRole() {
     role = 'owner';
   }
   document.body.dataset.role = role;
+  // Siapa yang sedang masuk, di bawah nama toko (penting di HP yang dipakai bergantian).
+  const email = sessionEmail();
+  const sub = $('brand-sub');
+  sub.textContent = (email ? email.split('@')[0] + ' · ' : '') + (role === 'owner' ? 'Super admin' : 'Karyawan');
+  sub.title = email ? 'Masuk sebagai ' + email : '';
   for (const group of Object.keys(viewGroups)) if (!allowed(lastInGroup[group])) lastInGroup[group] = groupTabs(group)[0]?.[0];
 }
 const groupOf = view => Object.keys(viewGroups).find(group => viewGroups[group].some(([id]) => id === view));

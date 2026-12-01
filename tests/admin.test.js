@@ -333,6 +333,33 @@ export function adminTests(browser, devices, baseUrl) {
     await owner.close();
   });
 
+  test('siapa yang masuk tampil di atas; Riwayat menampilkan email pencatat', async () => {
+    const data = defaultData();
+    data.role = 'admin';
+    data.email = 'andi.karyawan@contoh.com';
+    const s = await open(data);
+    equal(await s.page.textContent('#brand-sub'), 'andi.karyawan · Karyawan', 'nama & peran di bawah nama toko');
+    equal(await s.page.getAttribute('#brand-sub', 'title'), 'Masuk sebagai andi.karyawan@contoh.com', 'email lengkap');
+    await s.page.click('#logout');
+    await s.page.waitForTimeout(400);
+    equal(await s.page.textContent('#brand-sub'), 'Surabaya', 'setelah Keluar kembali ke nama kota');
+    await s.close();
+    const owner = defaultData();
+    owner.team = [{ user_id: 'u1', email: 'pemilik@contoh.com', role: 'owner' }, { user_id: 'u2', email: 'andi@contoh.com', role: 'admin' }];
+    owner.history = [{ id: 2, changed_at: new Date().toISOString(), changed_by: 'u2', action: 'void_pay', label: 'Ani · 00001', reason: 'Salah catat', before_value: null, after_value: null },
+      { id: 1, changed_at: new Date().toISOString(), changed_by: 'abcdef12-0000-0000-0000-000000000000', action: 'edit', label: 'Budi · 00002', reason: 'x', before_value: null, after_value: null }];
+    const o = await open(owner);
+    equal(await o.page.textContent('#brand-sub'), 'pemilik · Super admin', 'super admin');
+    await o.page.click('#more-menu');
+    await o.page.click('#admin-menu [data-view=history]');
+    await o.page.waitForTimeout(500);
+    const text = await o.page.textContent('#history');
+    assert(text.includes('Oleh') && text.includes('andi@contoh.com'), 'email pencatat');
+    assert(text.includes('ID abcdef12'), 'admin yang sudah dihapus: ID singkat');
+    equal(o.problems, [], 'tanpa error');
+    await o.close();
+  });
+
   test('perbaikan A: promosi tanpa angka stok, tombol + bulat di HP, nama halaman konsisten', async () => {
     const s = await open();
     await s.page.click('#more-menu');
