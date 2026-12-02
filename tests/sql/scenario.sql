@@ -259,4 +259,14 @@ end $$;
 select public.pentol_admin_action('price','{"sku":"UR","price":37000}');
 reset role;
 do $$ begin assert (select price from public.pentol_products where sku = 'UR') = 37000, 'super admin bisa ubah harga'; end $$;
+\echo '• koreksi pada pesanan lama "lunas" tanpa catatan bayar: tetap lunas'
+update public.pentol_orders set paid = true where id = 'cccccccc-0000-0000-0000-000000000098';
+set role authenticated;
+select set_config('request.uid','11111111-1111-1111-1111-111111111111',false);
+select public.pentol_order_action('ship','cccccccc-0000-0000-0000-000000000098',(select revision from public.pentol_orders where id='cccccccc-0000-0000-0000-000000000098'),
+  (select jsonb_build_object('items',jsonb_build_array(jsonb_build_object('stock_id',stock_id,'quantity',1))) from public.pentol_order_items where order_id='cccccccc-0000-0000-0000-000000000098'));
+select public.pentol_correct_order('unship','cccccccc-0000-0000-0000-000000000098',(select revision from public.pentol_orders where id='cccccccc-0000-0000-0000-000000000098'),
+  (select jsonb_build_object('stock_id',stock_id,'quantity',1) from public.pentol_order_items where order_id='cccccccc-0000-0000-0000-000000000098'),'salah catat antar');
+reset role;
+do $$ begin assert (select paid from public.pentol_orders where id='cccccccc-0000-0000-0000-000000000098'), 'pesanan lunas lama tetap lunas setelah koreksi antar'; end $$;
 \echo 'SQL: semua pemeriksaan lolos.'

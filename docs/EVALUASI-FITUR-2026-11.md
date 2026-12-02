@@ -348,6 +348,12 @@ Sebelumnya daftar varian tertulis di 5 tempat (daftar admin `app.js`, ukuran `op
 - Catatan: `pentol_submit_checkout` belum menolak varian yang tidak dijual (tidak tampil di katalog; risiko kecil).
 - Uji: SQL `varian dari admin…`, admin `Varian & harga: tambah varian…`, katalog `varian dari database…`.
 
+## Perburuan bug ketiga (2 Des)
+
+- **Koreksi antar / Batal sisa membuat pesanan lama "lunas" kembali belum bayar.** Pesanan yang ditandai lunas tanpa catatan pembayaran (6 pesanan lama, Rp390.000) dihitung ulang dari jumlah pembayaran (0), sehingga seluruh totalnya muncul sebagai tagihan. Diperbaiki di `admin/perbaikan-2026-12.sql` (fungsi `pentol_correct_order`, satu baris status lunas); Batal bayar tetap membuat pesanan belum lunas. Uji SQL: `koreksi pada pesanan lama "lunas"…`.
+- Diperiksa, tidak ada masalah: service worker (tidak menyimpan cache), invoice, Terima barang, validasi checkout katalog (nomor WA, tanggal antar, panjang isian) sama dengan server, pre-order.
+- Catatan desain (tidak diubah): permintaan katalog yang belum diproses tidak mengurangi stok di katalog, jadi dua pembeli bisa meminta stok terakhir yang sama. Admin melihatnya di Permintaan katalog dan bisa mencatatnya sebagai pesanan Tunggu stok. Mengurangi stok sejak permintaan masuk berisiko stok tampak habis bila permintaan lupa diproses.
+
 ## Perburuan bug lanjutan (2 Des)
 
 - **Aplikasi terbuka melewati tengah malam → pesanan tercatat kemarin.** Tanggal bawaan Catat pesanan diambil dari tanggal saat aplikasi dibuka; di HP (aplikasi terpasang) halaman sering tetap terbuka sampai besok. Sekarang pergantian hari dicek tiap menit dan saat aplikasi dibuka lagi: tanggal di header dan tanggal Semua pesanan ikut berganti, dan pesanan baru memakai hari ini (kecuali sedang melihat tanggal tertentu di Semua pesanan).
