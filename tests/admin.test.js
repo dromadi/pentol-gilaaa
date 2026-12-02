@@ -379,6 +379,24 @@ export function adminTests(browser, devices, baseUrl) {
     await s.close();
   });
 
+  test('tunggu restok: kekurangan tidak dibooking ke PO lama yang sudah diterima penuh (stok dikoreksi turun)', async () => {
+    const data = defaultData();
+    // BATCH-02: PO 30, diterima 30, lalu dikoreksi jadi 28 (rusak); semua sudah dibooking. BATCH-03: PO 20, belum datang.
+    data.stock = [{ id:'s1', batch_code:'BATCH-02', sku:'UR', received_on:shiftDay(-5), received:28, reserved:22, delivered:6, revision:2 },
+      { id:'s2', batch_code:'BATCH-03', sku:'UR', received_on:null, received:0, reserved:0, delivered:0, revision:1 }];
+    const po = (code, receipts) => ({ batch_code:code, supplier:'Pusat', reference:'', ordered_on:shiftDay(-9), expected_on:null, shipping:0, packaging:0, other_cost:0,
+      pentol_purchase_items:[{ batch_code:code, sku:'UR', quantity: code === 'BATCH-02' ? 30 : 20, unit_cost:20000 }], pentol_purchase_receipts: receipts });
+    data.purchases = [po('BATCH-02', [{ items: [{ sku: 'UR', quantity: 30 }] }]), po('BATCH-03', [])];
+    const s = await open(data);
+    await goSub(s.page, 'orders');
+    await s.page.click('#new-order');
+    await s.page.fill('#order-form [name=customer]', 'Rani');
+    await s.page.fill('[aria-label="Jumlah Pentol Urat"]', '2');
+    await s.page.locator('[aria-label="Jumlah Pentol Urat"]').dispatchEvent('change');
+    assert((await s.page.textContent('#status')).includes('menunggu restok BATCH-03'), 'ke PO yang benar-benar ditunggu: ' + await s.page.textContent('#status'));
+    await s.close();
+  });
+
   test('laba minggu ini di minggu pertama Januari ikut menghitung akhir Desember', async () => {
     const context = await browser.newContext(devices['Pixel 7']);
     const page = await context.newPage();

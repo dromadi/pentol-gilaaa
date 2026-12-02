@@ -348,6 +348,13 @@ Sebelumnya daftar varian tertulis di 5 tempat (daftar admin `app.js`, ukuran `op
 - Catatan: `pentol_submit_checkout` belum menolak varian yang tidak dijual (tidak tampil di katalog; risiko kecil).
 - Uji: SQL `varian dari admin…`, admin `Varian & harga: tambah varian…`, katalog `varian dari database…`.
 
+## Perburuan bug kelima (2 Des)
+
+- **Tunggu restok dibooking ke PO lama yang sudah selesai.** Saat stok kurang, form pesanan memilih "PO yang ditunggu" dengan angka stok saat ini; setelah koreksi rusak / Hitung stok, PO yang sudah diterima penuh ikut dianggap masih ditunggu, sehingga kekurangan dibooking ke batch itu dengan pesan "(PO sudah dicatat)" padahal tidak ada barang datang. Sekarang memakai total Terima barang (fungsi bersama `receivedFromSupplier` di `app.js`, juga untuk "+N dalam PO").
+- **Ubah pesanan: stok bebas terlalu besar bila batch sudah dibooking melebihi stok** (ada pesanan tunggu restok). Booking pesanan itu sendiri ditambahkan ke angka yang sudah dibulatkan ke 0, sehingga form menganggap stok tersedia. Sekarang dihitung dari stok − booking pesanan lain.
+- Diperiksa, aman: Permintaan katalog (proses, hapus, arsip 14 hari), Rekonsiliasi Excel.
+- Uji: `tunggu restok: kekurangan tidak dibooking ke PO lama…`.
+
 ## Perburuan bug keempat (2 Des)
 
 - **PO selesai "terbuka lagi" setelah stok dikoreksi turun atau Hitung stok.** "Diterima" di Restok & PO dan "+N dalam PO" di kartu Stok memakai angka stok saat ini; koreksi barang rusak / selisih hitung menurunkannya, sehingga PO yang sudah diterima penuh tampil lagi dengan Sisa PO dan tombol Terima barang, dan kartu Stok menulis barang masih akan datang (peringatan restok tertahan). Sekarang memakai total Terima barang (data lama tanpa riwayat penerimaan tetap memakai angka stok) — sama dengan perhitungan pre-order di katalog.

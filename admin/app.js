@@ -1,5 +1,5 @@
 import { supabaseUrl, supabasePublishableKey } from './config.js';
-import { initOperations } from './operations.js?v=bug-57';
+import { initOperations } from './operations.js?v=bug-58';
 
 const products = new Map([
   ['UR','Pentol Urat'], ['PK','Pentol Kecil'], ['TP','Tahu Pentol'],
@@ -292,15 +292,19 @@ const unowned = row => ownedBookings ? Math.max(0, row.reserved - (ownedBookings
 const LOW_STOCK = 5;
 let openPurchases = [];
 // Barang yang sudah dipesan ke supplier tapi belum diterima, per varian, dengan estimasi tiba terdekat.
+// Diterima dari supplier untuk satu varian di satu PO: total Terima barang (koreksi rusak / hitung stok yang
+// menurunkan stok tidak membuat PO tampak belum datang lagi). Data lama tanpa riwayat penerimaan: angka stok.
+function receivedFromSupplier(purchase, sku, row) {
+  const fromReceipts = (purchase.pentol_purchase_receipts || [])
+    .reduce((sum, r) => sum + (r.items || []).filter(i => i.sku === sku).reduce((n, i) => n + Number(i.quantity), 0), 0);
+  return Math.max(row?.received || 0, fromReceipts);
+}
 function incomingStock() {
   const incoming = new Map();
   for (const purchase of openPurchases || []) {
     for (const item of purchase.pentol_purchase_items || []) {
       const row = rows.find(r => r.batch_code === purchase.batch_code && r.sku === item.sku);
-      // Sama seperti Restok & PO: total Terima barang, bukan stok setelah koreksi/hitung stok.
-      const fromReceipts = (purchase.pentol_purchase_receipts || [])
-        .reduce((sum, r) => sum + (r.items || []).filter(i => i.sku === item.sku).reduce((n, i) => n + Number(i.quantity), 0), 0);
-      const left = item.quantity - Math.max(row?.received || 0, fromReceipts);
+      const left = item.quantity - receivedFromSupplier(purchase, item.sku, row);
       if (left <= 0) continue;
       const known = incoming.get(item.sku) || { quantity: 0, eta: '' };
       known.quantity += left;
@@ -798,7 +802,9 @@ const ownBooked = stockId => {
   const item = draftOrder?.pentol_order_items.find(i => i.stock_id === stockId);
   return item ? item.quantity - item.shipped : 0;
 };
-const freeFor = row => quantities(row)[3] + ownBooked(row.id);
+// Pack bebas untuk pesanan yang sedang diubah: bookingnya sendiri dihitung bebas, booking pesanan lain tidak
+// (juga saat batch sudah dibooking melebihi stok karena pesanan tunggu restok).
+const freeFor = row => Math.max(row.received - row.delivered - row.reserved + ownBooked(row.id), 0);
 const lineShipped = line => Number(line.dataset.shipped || 0);
 
 // Bagi jumlah ke batch: satu batch yang cukup, kalau tidak dibagi; sisa tanpa batch dipilih admin.
@@ -840,7 +846,7 @@ function restockTarget(sku, skip = new Set()) {
     for (const item of purchase.pentol_purchase_items || []) {
       if (item.sku !== sku) continue;
       const row = own.find(r => r.batch_code === purchase.batch_code);
-      if (row && item.quantity - row.received > 0) waiting.push({ row, eta: purchase.expected_on || '' });
+      if (row && item.quantity - receivedFromSupplier(purchase, sku, row) > 0) waiting.push({ row, eta: purchase.expected_on || '' });
     }
   }
   waiting.sort((a, b) => (a.eta || '9999').localeCompare(b.eta || '9999'));
