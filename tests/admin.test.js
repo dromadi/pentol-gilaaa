@@ -360,6 +360,44 @@ export function adminTests(browser, devices, baseUrl) {
     await o.close();
   });
 
+  test('PO yang sudah diterima penuh tetap selesai setelah stok dikoreksi turun (rusak / hitung stok)', async () => {
+    const data = defaultData();
+    const receipt = { id: 'r1', batch_code: 'BATCH-02', received_on: shiftDay(-5), items: [{ sku: 'UR', quantity: 30 }] };
+    // Diterima 30 dari supplier, lalu 2 pack rusak dikoreksi: stok "diterima" kini 28.
+    data.stock = [{ id:'s1', batch_code:'BATCH-02', sku:'UR', received_on:shiftDay(-5), received:28, reserved:10, delivered:6, revision:2 }];
+    data.purchases = [{ batch_code:'BATCH-02', supplier:'Pusat', reference:'', ordered_on:shiftDay(-9), expected_on:null, shipping:0, packaging:0, other_cost:0,
+      pentol_purchase_items:[{ batch_code:'BATCH-02', sku:'UR', quantity:30, unit_cost:20000 }], pentol_purchase_receipts: [{ items: receipt.items }] }];
+    data.receipts = [receipt];
+    const s = await open(data);
+    await goSub(s.page, 'stock');
+    const urat = s.page.locator('.variant-card', { hasText: 'Pentol Urat' });
+    assert(!(await urat.textContent()).includes('dalam PO'), 'tidak tampak ada barang datang: ' + await urat.textContent());
+    await goSub(s.page, 'stock', 'Restok & PO');
+    assert(!(await s.page.textContent('#purchasing')).includes('BATCH-02 · Pusat'), 'PO tidak muncul lagi sebagai aktif');
+    await goSub(s.page, 'stock', 'PO selesai');
+    assert((await s.page.textContent('#poDone')).includes('BATCH-02'), 'PO tetap di PO selesai');
+    await s.close();
+  });
+
+  test('laba minggu ini di minggu pertama Januari ikut menghitung akhir Desember', async () => {
+    const context = await browser.newContext(devices['Pixel 7']);
+    const page = await context.newPage();
+    await page.clock.install({ time: new Date('2027-01-02T05:00:00Z') }); // Sabtu 2 Jan 2027, 12:00 WIB
+    const data = defaultData();
+    data.orders = [];
+    data.shipments = [{ order_id: 'o9', stock_id: 's1', quantity: 2, unit_price: 36000, shipped_on: '2026-12-29' }];
+    data.purchases = [{ batch_code:'BATCH-02', supplier:'Pusat', reference:'', ordered_on:'2026-12-01', expected_on:null, shipping:0, packaging:0, other_cost:0,
+      pentol_purchase_items:[{ batch_code:'BATCH-02', sku:'UR', quantity:30, unit_cost:20000 }] }];
+    await mockSupabase(page, data);
+    await login(page, baseUrl);
+    await page.click('.bottom-nav [data-go=finance]');
+    await page.waitForSelector('.profit-tile[data-period="Minggu ini"] strong');
+    await page.waitForTimeout(500);
+    equal(await page.textContent('.profit-tile[data-period="Minggu ini"] strong'), 'Rp32.000', 'Selasa 29 Des masuk minggu ini (Senin 28 Des–Minggu 3 Jan)');
+    equal(await page.textContent('.profit-tile[data-period="Tahun ini"] strong'), 'Rp0', 'tahun ini tetap mulai 1 Januari');
+    await context.close();
+  });
+
   test('perbaikan A: promosi tanpa angka stok, tombol + bulat di HP, nama halaman konsisten', async () => {
     const s = await open();
     await s.page.click('#more-menu');

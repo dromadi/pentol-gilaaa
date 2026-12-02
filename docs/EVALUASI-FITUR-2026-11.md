@@ -348,6 +348,12 @@ Sebelumnya daftar varian tertulis di 5 tempat (daftar admin `app.js`, ukuran `op
 - Catatan: `pentol_submit_checkout` belum menolak varian yang tidak dijual (tidak tampil di katalog; risiko kecil).
 - Uji: SQL `varian dari admin…`, admin `Varian & harga: tambah varian…`, katalog `varian dari database…`.
 
+## Perburuan bug keempat (2 Des)
+
+- **PO selesai "terbuka lagi" setelah stok dikoreksi turun atau Hitung stok.** "Diterima" di Restok & PO dan "+N dalam PO" di kartu Stok memakai angka stok saat ini; koreksi barang rusak / selisih hitung menurunkannya, sehingga PO yang sudah diterima penuh tampil lagi dengan Sisa PO dan tombol Terima barang, dan kartu Stok menulis barang masih akan datang (peringatan restok tertahan). Sekarang memakai total Terima barang (data lama tanpa riwayat penerimaan tetap memakai angka stok) — sama dengan perhitungan pre-order di katalog.
+- **Laba minggu ini di minggu pertama Januari terlalu kecil.** Data kartu laba dimuat sejak 1 Januari, padahal minggu berjalan bisa dimulai akhir Desember. Sekarang dimuat sejak yang lebih awal di antara keduanya.
+- Uji: `PO yang sudah diterima penuh tetap selesai…`, `laba minggu ini di minggu pertama Januari…`.
+
 ## Perburuan bug ketiga (2 Des)
 
 - **Koreksi antar / Batal sisa membuat pesanan lama "lunas" kembali belum bayar.** Pesanan yang ditandai lunas tanpa catatan pembayaran (6 pesanan lama, Rp390.000) dihitung ulang dari jumlah pembayaran (0), sehingga seluruh totalnya muncul sebagai tagihan. Diperbaiki di `admin/perbaikan-2026-12.sql` (fungsi `pentol_correct_order`, satu baris status lunas); Batal bayar tetap membuat pesanan belum lunas. Uji SQL: `koreksi pada pesanan lama "lunas"…`.

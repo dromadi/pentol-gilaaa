@@ -1238,7 +1238,11 @@ export function initOperations({ $, request, status, products, prices, today, fo
         + p.pentol_purchase_items.reduce((sum,i) => sum+i.quantity*i.unit_cost,0);
       const items = p.pentol_purchase_items.map(item => {
         const row = getRows().find(stock => stock.batch_code === p.batch_code && stock.sku === item.sku);
-        const received = row?.received ?? 0;
+        // Diterima dari supplier = total Terima barang (koreksi/hitung stok yang menurunkan stok karena rusak/selisih
+        // tidak membuat PO tampak belum datang lagi). Data lama tanpa riwayat penerimaan: pakai angka stok.
+        const fromReceipts = (receipts || []).filter(r => r.batch_code === p.batch_code)
+          .reduce((sum, r) => sum + r.items.filter(i => i.sku === item.sku).reduce((n, i) => n + Number(i.quantity), 0), 0);
+        const received = Math.max(row?.received ?? 0, fromReceipts);
         return {...item,received,remaining:Math.max(0, item.quantity-received),row};
       });
       const history = receipts?.filter(receipt => receipt.batch_code === p.batch_code) ?? [];
@@ -1468,7 +1472,8 @@ export function initOperations({ $, request, status, products, prices, today, fo
     // Empat angka laba yang selalu tampil (tidak bergantung periode di bawah). Tekan = buka periode itu.
     async function loadQuick() {
       const t = today();
-      const yearStart = t.slice(0, 4) + '-01-01';
+      // Muat sejak awal tahun, atau sejak Senin minggu ini bila minggu ini dimulai di tahun lalu (minggu pertama Januari).
+      const yearStart = [t.slice(0, 4) + '-01-01', weekStart(t)].sort()[0];
       const byShipDate = await hasOpsTools();
       const wib = day => day + 'T00:00:00%2B07:00';
       const tomorrow = new Date(Date.parse(t + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10);

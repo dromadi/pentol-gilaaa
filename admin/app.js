@@ -1,5 +1,5 @@
 import { supabaseUrl, supabasePublishableKey } from './config.js';
-import { initOperations } from './operations.js?v=bug-56';
+import { initOperations } from './operations.js?v=bug-57';
 
 const products = new Map([
   ['UR','Pentol Urat'], ['PK','Pentol Kecil'], ['TP','Tahu Pentol'],
@@ -297,7 +297,10 @@ function incomingStock() {
   for (const purchase of openPurchases || []) {
     for (const item of purchase.pentol_purchase_items || []) {
       const row = rows.find(r => r.batch_code === purchase.batch_code && r.sku === item.sku);
-      const left = item.quantity - (row?.received || 0);
+      // Sama seperti Restok & PO: total Terima barang, bukan stok setelah koreksi/hitung stok.
+      const fromReceipts = (purchase.pentol_purchase_receipts || [])
+        .reduce((sum, r) => sum + (r.items || []).filter(i => i.sku === item.sku).reduce((n, i) => n + Number(i.quantity), 0), 0);
+      const left = item.quantity - Math.max(row?.received || 0, fromReceipts);
       if (left <= 0) continue;
       const known = incoming.get(item.sku) || { quantity: 0, eta: '' };
       known.quantity += left;
@@ -410,7 +413,9 @@ async function loadRows() {
   rows = loaded;
   [ownedBookings, openPurchases] = await Promise.all([
     loadOwnedBookings().catch(() => null),
-    request('/rest/v1/pentol_purchases?select=batch_code,expected_on,pentol_purchase_items(sku,quantity)&order=batch_code').catch(() => [])
+    request('/rest/v1/pentol_purchases?select=batch_code,expected_on,pentol_purchase_items(sku,quantity),pentol_purchase_receipts(items)&order=batch_code')
+      .catch(() => request('/rest/v1/pentol_purchases?select=batch_code,expected_on,pentol_purchase_items(sku,quantity)&order=batch_code'))
+      .catch(() => [])
   ]);
   if (session !== token) return;
   renderRows();
