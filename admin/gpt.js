@@ -37,7 +37,9 @@ export function resolveSku(value, products) {
   return partial.length === 1 ? partial[0][0] : null;
 }
 
-const isDate = value => /^\d{4}-\d{2}-\d{2}$/.test(String(value ?? '')) && Number.isFinite(Date.parse(value));
+// Tanggal kalender yang benar-benar ada (2026-02-30 ditolak; Date.parse menggesernya ke 2 Maret).
+const isDate = value => /^\d{4}-\d{2}-\d{2}$/.test(String(value ?? ''))
+  && Number.isFinite(Date.parse(value + 'T00:00:00Z')) && new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value;
 
 function items(list, products, errors, where, required) {
   if (list == null || (Array.isArray(list) && !list.length)) {
@@ -81,6 +83,10 @@ export function parseGptText(text, products, today) {
     const invoice = String(entry?.invoice ?? '').trim().slice(0, 40);
     if (!type) { errors.push(where + ': jenis harus pesanan, bayar, atau antar.'); return; }
     if (!customer && !(type !== 'order' && invoice)) { errors.push(where + ': isi nama pelanggan.'); return; }
+    // Kosong / contoh "YYYY-MM-DD" yang tidak diganti GPT = hari ini; tanggal yang salah ditolak, bukan diam-diam jadi hari ini.
+    if (entry?.tanggal != null && !['', 'yyyy-mm-dd'].includes(normalize(entry.tanggal)) && !isDate(entry.tanggal)) {
+      errors.push(where + ': tanggal "' + entry.tanggal + '" tidak valid (pakai TTTT-BB-HH).'); return;
+    }
     const date = isDate(entry?.tanggal) ? entry.tanggal : today;
     const before = errors.length;
     if (type === 'order') {

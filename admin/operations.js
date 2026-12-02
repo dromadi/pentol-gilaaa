@@ -1,8 +1,8 @@
 import { closeDaySheets, closeDayWorkbook } from './close-day.js?v=2';
 import { invoiceContent, invoicePdf } from './invoice.js?v=1';
 import { openReconciliation, reconciliationRows, groupBy, workbookSheets } from './reconcile.js?v=6';
-import { exportSheets, parseTemplate, stableUuid, allocateStock } from './data-excel.js?v=1';
-import { parseGptText, gptInstructions } from './gpt.js?v=1';
+import { exportSheets, parseTemplate, stableUuid, allocateStock } from './data-excel.js?v=2';
+import { parseGptText, gptInstructions } from './gpt.js?v=2';
 
 export function initOperations({ $, request, status, products, prices, today, format,
   tableRow, emptyRow, quantities, getRows, getSession, getView, openOrder, refresh, selectView, loadRows }) {
@@ -584,6 +584,7 @@ export function initOperations({ $, request, status, products, prices, today, fo
     } else {
       const due = balance(order);
       if (!action.full && action.amount > due) return { skip: 'Nominal melebihi sisa tagihan · periksa manual' };
+      if (action.date > today()) return { skip: 'Tanggal bayar di masa depan · periksa manual' };
       await submitOrderAction('pay', order, { payment_id: crypto.randomUUID(), date: action.date,
         amount: action.full ? due : action.amount });
     }
@@ -2450,18 +2451,24 @@ export function initOperations({ $, request, status, products, prices, today, fo
         const label = 'Baris ' + o.line + ' · ' + o.customer;
         try {
           const id = o.id || await stableUuid('import-order|' + o.key);
-          const existing = await orderQuery('&id=eq.' + id);
-          if (existing.length) { done++; note('= ' + label + ' sudah ada, dilewati'); tick(); continue; }
-          const allocation = allocateStock(o.items, getRows(), free, prices);
-          if (allocation.error) throw new Error('Stok ' + (products.get(allocation.error.sku) || allocation.error.sku) + ' kurang ' + allocation.error.missing + ' pack.');
-          await mutate('create', id, null, { date: o.date, customer: o.customer, delivery_on: o.deliveryOn, shipping_charge: o.shippingCharge,
-            shipping_cost: o.shippingCost, contact: o.contact, delivery_location: o.location, delivery_note: o.note, items: allocation.lines });
           let [order] = await orderQuery('&id=eq.' + id);
-          if (o.delivered && order) {
+          // Sudah ada: dilewati, kecuali baris baru dari impor sebelumnya yang terputus (pesanan sudah dibuat tetapi
+          // antar/bayarnya belum sempat dicatat, dan belum disentuh sejak itu) — lanjutkan yang tertinggal.
+          const unfinished = order && !o.id && ((o.delivered && !order.delivered && !order.pentol_order_items.some(i => i.shipped))
+            || (o.paid > 0 && !order.pentol_payments.length && balance(order) > 0));
+          if (order && !unfinished) { done++; note('= ' + label + ' sudah ada, dilewati'); tick(); continue; }
+          if (!order) {
+            const allocation = allocateStock(o.items, getRows(), free, prices);
+            if (allocation.error) throw new Error('Stok ' + (products.get(allocation.error.sku) || allocation.error.sku) + ' kurang ' + allocation.error.missing + ' pack.');
+            await mutate('create', id, null, { date: o.date, customer: o.customer, delivery_on: o.deliveryOn, shipping_charge: o.shippingCharge,
+              shipping_cost: o.shippingCost, contact: o.contact, delivery_location: o.location, delivery_note: o.note, items: allocation.lines });
+            [order] = await orderQuery('&id=eq.' + id);
+          }
+          if (o.delivered && order && !order.delivered && !order.pentol_order_items.some(i => i.shipped)) {
             await submitOrderAction('ship', order, { date: o.shipDate, items: order.pentol_order_items.map(i => ({ stock_id: i.stock_id, quantity: i.quantity - i.shipped })) });
             [order] = await orderQuery('&id=eq.' + id);
           }
-          if (o.paid > 0 && order && balance(order) > 0) {
+          if (o.paid > 0 && order && balance(order) > 0 && !order.pentol_payments.length) {
             await submitOrderAction('pay', order, { payment_id: await stableUuid('import-pay|' + id), date: o.payDate, amount: Math.min(o.paid, balance(order)) });
           }
           done++; note('✓ ' + label);

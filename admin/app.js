@@ -1,5 +1,5 @@
 import { supabaseUrl, supabasePublishableKey } from './config.js';
-import { initOperations } from './operations.js?v=bug-55';
+import { initOperations } from './operations.js?v=bug-56';
 
 const products = new Map([
   ['UR','Pentol Urat'], ['PK','Pentol Kecil'], ['TP','Tahu Pentol'],
@@ -33,9 +33,23 @@ const orderSearch = $('order-search');
 const orderStatus = $('order-status');
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone:'Asia/Jakarta' }).format(new Date());
 orderDate.value = today();
-$('business-date').textContent = new Intl.DateTimeFormat('id-ID', {
+const businessDate = new Intl.DateTimeFormat('id-ID', {
   weekday:'short', day:'numeric', month:'short', year:'numeric', timeZone:'Asia/Jakarta'
-}).format(new Date());
+});
+$('business-date').textContent = businessDate.format(new Date());
+// Aplikasi di HP sering dibiarkan terbuka sampai besok: ganti hari ikut memperbarui tanggal di header dan
+// tanggal Semua pesanan (bila masih menunjuk "hari ini" yang lama), agar pesanan baru tidak tercatat kemarin.
+let shownDay = today();
+function rollDay() {
+  const now = today();
+  if (now === shownDay) return false;
+  if (orderDate.value === shownDay) orderDate.value = now;
+  shownDay = now;
+  $('business-date').textContent = businessDate.format(new Date());
+  return true;
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) rollDay(); });
+setInterval(rollDay, 60000);
 let session = null;
 let rows = [];
 let editing = null;
@@ -1317,7 +1331,9 @@ function openOrder(order = null, inboxEntry = null) {
   draftOrder = order;
   draftInbox = inboxEntry;
   const e = orderForm.elements;
-  e.order_date.value = order?.order_date || (inboxEntry ? today() : orderDate.value || today());
+  rollDay();
+  // Pesanan baru: hari ini, kecuali sedang melihat tanggal tertentu di Semua pesanan (catat untuk tanggal itu).
+  e.order_date.value = order?.order_date || (!inboxEntry && orderChip === 'all' && orderDate.value ? orderDate.value : today());
   e.customer.value = order?.customer || inboxEntry?.customer || '';
   // Permintaan katalog membawa jadwal di catatan: "Jadwal: YYYY-MM-DD".
   const inboxDay = inboxEntry?.note?.match(/Jadwal: (\d{4}-\d{2}-\d{2})/)?.[1] || '';

@@ -71,6 +71,13 @@ export function unitTests() {
     equal(result.actions[1].amount, 100000, 'nominal');
     equal(result.errors.length, 1, 'jenis tak dikenal ditolak');
   });
+  test('angka & tanggal: titik ribuan Indonesia, tanggal yang tidak ada ditolak', () => {
+    equal(['36.000', '1.500', '1.500.000', '2.5', '12'].map(parseNumber), [36000, 1500, 1500000, 3, 12], 'parseNumber titik ribuan');
+    const pay = tanggal => parseGptText(JSON.stringify({ jenis: 'bayar', pelanggan: 'A', nominal: 1000, tanggal }), products, '2026-12-02');
+    equal(pay('2026-02-30').errors.length, 1, '30 Februari ditolak');
+    equal(pay('2026-13-45').errors.length, 1, 'bulan 13 ditolak tanpa galat program');
+    equal([pay('2026-02-28').actions[0].date, pay('').actions[0].date, pay('YYYY-MM-DD').actions[0].date], ['2026-02-28', '2026-12-02', '2026-12-02'], 'tanggal benar / kosong');
+  });
   test('groupBy pengganti Map.groupBy', () => {
     equal([...groupBy([1, 2, 3, 4], n => n % 2)], [[1, [1, 3]], [0, [2, 4]]], 'groupBy');
   });

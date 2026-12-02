@@ -348,6 +348,15 @@ Sebelumnya daftar varian tertulis di 5 tempat (daftar admin `app.js`, ukuran `op
 - Catatan: `pentol_submit_checkout` belum menolak varian yang tidak dijual (tidak tampil di katalog; risiko kecil).
 - Uji: SQL `varian dari admin…`, admin `Varian & harga: tambah varian…`, katalog `varian dari database…`.
 
+## Perburuan bug lanjutan (2 Des)
+
+- **Aplikasi terbuka melewati tengah malam → pesanan tercatat kemarin.** Tanggal bawaan Catat pesanan diambil dari tanggal saat aplikasi dibuka; di HP (aplikasi terpasang) halaman sering tetap terbuka sampai besok. Sekarang pergantian hari dicek tiap menit dan saat aplikasi dibuka lagi: tanggal di header dan tanggal Semua pesanan ikut berganti, dan pesanan baru memakai hari ini (kecuali sedang melihat tanggal tertentu di Semua pesanan).
+- **Impor Excel: "36.000" terbaca 36, "1.500" terbaca 2.** Angka berformat teks dengan titik ribuan gaya Indonesia kini terbaca 36000 / 1500.
+- **Impor Excel terputus tidak bisa dilanjutkan.** Bila pesanan sudah dibuat tetapi antar/bayarnya gagal (mis. internet putus), impor ulang melewatinya sebagai "sudah ada". Sekarang baris baru yang belum tersentuh sejak impor (tanpa pembayaran / tanpa antar) dilanjutkan; pesanan yang sudah diubah di aplikasi tetap dilewati.
+- **Tempel dari GPT: tanggal yang tidak ada (2026-02-30) lolos** lalu ditolak database dengan pesan membingungkan; tanggal rusak lain diam-diam menjadi hari ini. Sekarang ditolak dengan pesan jelas (kosong atau contoh `YYYY-MM-DD` tetap = hari ini).
+- **Simpan semua (GPT) bisa mencatat pembayaran bertanggal masa depan** (uang masuk tidak muncul di Tutup hari). Sekarang dilewati dengan keterangan "Tanggal bayar di masa depan".
+- Uji: `angka & tanggal…`, `impor terputus…`, `aplikasi terbuka melewati tengah malam…`.
+
 ## Perburuan bug (1 Des)
 
 Penjelajahan otomatis semua halaman & sub menu (HP, tablet 820 px, laptop 1366 px × super admin & karyawan): tanpa error, tanpa geser ke samping, rincian terbuka. Temuan dari membaca kode:

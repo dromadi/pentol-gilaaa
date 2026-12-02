@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { mockSupabase, login, defaultData, order, todayJakarta, shiftDay } from './mock.js';
 const JSZip = createRequire(import.meta.url)('../admin/vendor/jszip.min.js');
 import { closeDayWorkbook } from '../admin/close-day.js';
-import { orderHead, PO_HEAD } from '../admin/data-excel.js';
+import { orderHead, PO_HEAD, stableUuid } from '../admin/data-excel.js';
 
 export function adminTests(browser, devices, baseUrl) {
   async function open(data = defaultData(), options = {}) {
@@ -1115,6 +1115,51 @@ export function adminTests(browser, devices, baseUrl) {
     await s.page.waitForTimeout(800);
     equal(s.data.writes.filter(w => w.fn === 'pentol_wipe_transactions').map(w => w.body.confirm_text), ['cek', 'HAPUS SEMUA'], 'cek dulu, lalu hapus sekali');
     await s.close();
+  });
+
+  test('impor terputus: impor ulang melanjutkan antar & bayar yang tertinggal; harga "36.000" terbaca 36000', async () => {
+    const day = shiftDay(-1);
+    const items = [{ sku: 'UR', quantity: 2 }];
+    const id = await stableUuid('import-order|' + [day, 'rina lanjut', '', JSON.stringify(items)].join('|') + '|1');
+    const data = defaultData();
+    // Impor sebelumnya: pesanan sudah dibuat, antar & bayar belum sempat dicatat.
+    data.orders = [order(id, 'Rina Lanjut', { order_date: day, contact: '' })];
+    const s = await open(data);
+    await s.page.click('#more-menu');
+    await s.page.click('#admin-menu [data-view=reconcile]');
+    await s.page.click('#subtabs >> text=Impor & ekspor');
+    await s.page.waitForTimeout(300);
+    const products = new Map([['UR','Pentol Urat'],['PK','Pentol Kecil'],['TP','Tahu Pentol'],['JM','Pentol Jamur'],['MZ','Pentol Mozzarella'],
+      ['RJ','Pentol Ranjau'],['TD','Tahu Pedas'],['PG','Pentol Goreng'],['SG','Sambal Gila Tambahan']]);
+    const head = orderHead(products);
+    const file = await closeDayWorkbook([['Pesanan', [head, head.map(h => ({ 'Tanggal pesan': day, 'Pelanggan': 'Rina Lanjut', 'Pentol Urat': 2,
+      'Sudah diantar': 'Ya', 'Tanggal antar': day, 'Dibayar': '72.000', 'Tanggal bayar': day })[h] ?? '')]]], JSZip);
+    await s.page.setInputFiles('#dataExcel input[type=file]', { name: 'ulang.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from(file) });
+    await s.page.waitForTimeout(700);
+    await s.page.click('.data-preview >> text=/Impor sekarang/');
+    await s.page.click('#ops-form button:has-text("Ya, impor")');
+    await s.page.waitForTimeout(1500);
+    equal(s.data.writes.filter(w => w.body?.action === 'create').length, 0, 'pesanan tidak dibuat ulang');
+    equal(s.data.writes.filter(w => w.fn === 'pentol_ship_order').map(w => w.body.target), [id], 'antar yang tertinggal dicatat');
+    equal(s.data.writes.filter(w => w.body?.action === 'pay').map(w => w.body.payload.amount), [72000], 'bayar 72.000 (bukan 72)');
+    await s.close();
+  });
+
+  test('aplikasi terbuka melewati tengah malam: pesanan baru memakai tanggal hari ini', async () => {
+    const context = await browser.newContext(devices['Pixel 7']);
+    const page = await context.newPage();
+    await page.clock.install({ time: new Date(todayJakarta() + 'T16:50:00Z') }); // 23:50 WIB
+    await mockSupabase(page, defaultData());
+    await login(page, baseUrl);
+    const before = await page.textContent('#business-date');
+    await page.clock.fastForward('00:20:00'); // 00:10 WIB besok
+    await page.click('.bottom-nav [data-go=orders]');
+    await page.waitForTimeout(300);
+    await page.click('#new-order');
+    await page.waitForTimeout(300);
+    equal(await page.inputValue('#order-form [name=order_date]'), shiftDay(1), 'tanggal pesanan = hari baru');
+    assert((await page.textContent('#business-date')) !== before, 'tanggal di header ikut berganti');
+    await context.close();
   });
 
   test('hapus semua sebelum SQL: langsung diberi tahu, tanpa unduh cadangan atau hapus', async () => {

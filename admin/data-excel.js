@@ -83,6 +83,8 @@ export function parseNumber(value) {
   if (value === '' || value == null) return 0;
   if (typeof value === 'number') return Number.isFinite(value) && value >= 0 ? Math.round(value) : null;
   const text = String(value).trim();
+  // Titik ribuan gaya Indonesia: "36.000" = 36000, "1.500" = 1500 (bukan 36 / 1,5).
+  if (/^\d{1,3}(\.\d{3})+$/.test(text)) return Number(text.replace(/\./g, ''));
   if (/^\d+(\.\d+)?$/.test(text)) return Math.round(Number(text));
   const digits = text.replace(/^rp\.?\s*/i, '').replace(/[.\s]/g, '').replace(/,\d{1,2}$/, '');
   return /^\d+$/.test(digits) ? Number(digits) : null;
