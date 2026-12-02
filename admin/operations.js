@@ -959,7 +959,8 @@ export function initOperations({ $, request, status, products, prices, today, fo
     const sorted = orders.map(order => ({order,days:age(order)}))
       .sort((a,b) => (b.days ?? -1) - (a.days ?? -1));
     const customers = groupBy(sorted, ({order}) =>
-      JSON.stringify([order.customer.trim().replace(/\s+/g,' ').toLocaleLowerCase('id'), (order.contact || '').replace(/\D/g,'')]));
+      // Nomor WA disamakan dulu (0812… = +62 812… = 62812…) agar satu orang tidak terpecah jadi dua.
+      JSON.stringify([order.customer.trim().replace(/\s+/g,' ').toLocaleLowerCase('id'), waNumber(order.contact) || (order.contact || '').replace(/\D/g,'')]));
     const summary = el('strong', money(orders.reduce((sum, order) => sum + balance(order), 0)) + ' total sisa tagihan · ' + customers.size + ' pelanggan');
     target.replaceChildren(block([summary], 'ops-filters'));
     if (!orders.length) { target.append(el('p', 'Belum ada tagihan untuk pesanan yang sudah diantar.')); return; }

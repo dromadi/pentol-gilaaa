@@ -397,6 +397,19 @@ export function adminTests(browser, devices, baseUrl) {
     await s.close();
   });
 
+  test('nomor WA beda format (0812… / +62 812…): satu pelanggan di Tagihan, pencarian 62… menemukan 08…', async () => {
+    const data = defaultData();
+    data.orders = [order('o1', 'Yuni', { contact: '0812-3456-7890', delivered: true, delivered_at: shiftDay(-2) + 'T05:00:00Z', items: [[2, 2]] }),
+      order('o2', 'Yuni', { contact: '+62 812 3456 7890', delivered: true, delivered_at: shiftDay(-1) + 'T05:00:00Z', items: [[1, 1]] })];
+    const s = await open(data);
+    await goSub(s.page, 'orders', 'Tagihan');
+    equal(await s.page.locator('#receivables-body .po-row', { hasText: 'Yuni' }).count(), 1, 'satu baris pelanggan');
+    await goSub(s.page, 'orders', 'Perlu tindakan');
+    await s.page.fill('#order-search', '62812345'); await s.page.waitForTimeout(150);
+    equal(await s.page.locator('#done-list .po-row', { hasText: 'Yuni' }).count(), 2, 'cari 62… menemukan keduanya');
+    await s.close();
+  });
+
   test('laba minggu ini di minggu pertama Januari ikut menghitung akhir Desember', async () => {
     const context = await browser.newContext(devices['Pixel 7']);
     const page = await context.newPage();

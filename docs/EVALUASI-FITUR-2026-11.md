@@ -348,6 +348,13 @@ Sebelumnya daftar varian tertulis di 5 tempat (daftar admin `app.js`, ukuran `op
 - Catatan: `pentol_submit_checkout` belum menolak varian yang tidak dijual (tidak tampil di katalog; risiko kecil).
 - Uji: SQL `varian dari admin…`, admin `Varian & harga: tambah varian…`, katalog `varian dari database…`.
 
+## Perburuan bug keenam (2 Des)
+
+- **Tagihan: satu pelanggan terpecah dua** bila nomor WA-nya ditulis beda format di pesanan berbeda (`0812…` dan `+62 812…`), sehingga Bayar sekaligus / Ingatkan semua tidak mencakup semua invoicenya. Nomor kini disamakan (format 62…) sebelum dikelompokkan.
+- **Cari pesanan dengan `62…` / `+62…` tidak menemukan nomor yang tersimpan `08…`** (kebalikannya sudah bisa). Kini dua arah.
+- Diperiksa, aman: tautan & pesan WhatsApp, Catat pembayaran (batas nominal & tanggal), isi Tutup hari.
+- Uji: `nomor WA beda format…`.
+
 ## Perburuan bug kelima (2 Des)
 
 - **Tunggu restok dibooking ke PO lama yang sudah selesai.** Saat stok kurang, form pesanan memilih "PO yang ditunggu" dengan angka stok saat ini; setelah koreksi rusak / Hitung stok, PO yang sudah diterima penuh ikut dianggap masih ditunggu, sehingga kekurangan dibooking ke batch itu dengan pesan "(PO sudah dicatat)" padahal tidak ada barang datang. Sekarang memakai total Terima barang (fungsi bersama `receivedFromSupplier` di `app.js`, juga untuk "+N dalam PO").

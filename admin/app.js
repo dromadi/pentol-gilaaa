@@ -1,5 +1,5 @@
 import { supabaseUrl, supabasePublishableKey } from './config.js';
-import { initOperations } from './operations.js?v=bug-58';
+import { initOperations } from './operations.js?v=bug-59';
 
 const products = new Map([
   ['UR','Pentol Urat'], ['PK','Pentol Kecil'], ['TP','Tahu Pentol'],
@@ -1201,7 +1201,8 @@ function renderOrderList() {
   const matchesQuery = order => !query
     || [order.customer, order.delivery_location || '', ops.invoiceNumber(order)].some(text => text.toLocaleLowerCase('id').includes(query))
     || (digits.length >= 3 && [(order.contact || '').replace(/\D/g, ''), String(order.invoice_no)].some(text =>
-      text.includes(digits) || text.includes(digits.replace(/^0/, '62')) || text.replace(/^62/, '0').includes(digits)));
+      text.includes(digits) || text.includes(digits.replace(/^0/, '62')) || text.replace(/^62/, '0').includes(digits)
+      || text.replace(/^0/, '62').includes(digits)));
   const selectedStatus = orderStatus.value;
   if (orderChip === 'done') loadedOrders.sort((a, b) => b.order_date.localeCompare(a.order_date) || b.invoice_no - a.invoice_no);
   // Semua tampilan Pesanan memakai baris ringkas per halaman (tabel lama tidak dipakai lagi).
